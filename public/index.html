@@ -19,35 +19,35 @@
 </head>
 <body data-view="convert">
 <header>
-  <a class="logo" href="#convert"><img src="assets/icon.svg" alt="" width="34" height="34"><span>Ringgit<b>FX</b><small>Currency converter</small></span></a>
-  <nav aria-label="Main"><a href="#convert">Convert</a><a href="#rates">Rates</a><a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a></nav>
+  <a class="logo" href="#convert"><img src="assets/icon.svg" alt="" width="34" height="34"><span>Ringgit<b>FX</b><small data-t="tagline">Currency converter</small></span></a>
+  <nav aria-label="Main"><a href="#convert" data-t="convert">Convert</a><a href="#rates" data-t="rates">Rates</a><a class="gear" href="#settings" data-a="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a></nav>
 </header>
 
 <main>
   <section id="view-convert" aria-label="Convert">
     <div class="boxes">
       <div class="box">
-        <label for="amount">Customer gives</label>
+        <label for="amount" data-t="gives">Customer gives</label>
         <div class="row">
-          <span class="cur" id="give-cur"><img id="give-flag" alt="" width="28" height="21"><b id="give-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="give-pick" aria-label="Currency"></select></span>
+          <span class="cur" id="give-cur"><img id="give-flag" alt="" width="28" height="21"><b id="give-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="give-pick" data-a="currency" aria-label="Currency"></select></span>
           <input id="amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" value="100,000">
         </div>
       </div>
-      <button id="swap" type="button" aria-label="Swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15m0 0-3.5-3.5M7 19l3.5-3.5M17 20V5m0 0-3.5 3.5M17 5l3.5 3.5"/></svg></button>
+      <button id="swap" type="button" data-a="swap" aria-label="Swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15m0 0-3.5-3.5M7 19l3.5-3.5M17 20V5m0 0-3.5 3.5M17 5l3.5 3.5"/></svg></button>
       <div class="box result">
-        <label for="get">Customer gets</label>
+        <label for="get" data-t="gets">Customer gets</label>
         <div class="row">
-          <span class="cur" id="get-cur"><img id="get-flag" alt="" width="28" height="21"><b id="get-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="get-pick" aria-label="Currency"></select></span>
+          <span class="cur" id="get-cur"><img id="get-flag" alt="" width="28" height="21"><b id="get-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="get-pick" data-a="currency" aria-label="Currency"></select></span>
           <output id="get" for="amount rate" aria-live="polite">–</output>
         </div>
       </div>
     </div>
 
-    <div class="seg" role="group" aria-label="Which rate"><button type="button" data-base="live"><i></i>Live market</button><button type="button" data-base="bnm">Bank Negara</button></div>
+    <div class="seg" role="group" data-a="which" aria-label="Which rate"><button type="button" data-base="live"><i></i><span data-t="liveMarket">Live market</span></button><button type="button" data-base="bnm">Bank Negara</button></div>
 
     <div class="rate">
-      <div><label for="rate" id="rate-name"></label><div class="per"><span id="rate-per"></span><button id="reset" type="button" hidden>Reset</button></div></div>
-      <div id="step"><button id="less" type="button" aria-label="Lower the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input id="rate" inputmode="decimal" autocomplete="off" enterkeyhint="done"><button id="more" type="button" aria-label="Raise the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
+      <div><label for="rate" id="rate-name"></label><div class="per"><span id="rate-per"></span><button id="reset" type="button" data-t="reset" hidden>Reset</button></div></div>
+      <div id="step"><button id="less" type="button" data-a="lower" aria-label="Lower the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input id="rate" inputmode="decimal" autocomplete="off" enterkeyhint="done"><button id="more" type="button" data-a="raise" aria-label="Raise the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
     </div>
 
     <dl id="compare" class="empty">
@@ -58,32 +58,34 @@
   </section>
 
   <section id="view-rates" aria-labelledby="rates-h">
-    <div class="head"><h1 id="rates-h">Rates</h1><div class="bar"><div class="seg" role="group" aria-label="Which rate"><button type="button" data-base="live"><i></i>Live market</button><button type="button" data-base="bnm">Bank Negara</button></div></div><p class="stamp"></p></div>
+    <div class="head"><h1 id="rates-h" data-t="rates">Rates</h1><div class="bar"><div class="seg" role="group" data-a="which" aria-label="Which rate"><button type="button" data-base="live"><i></i><span data-t="liveMarket">Live market</span></button><button type="button" data-base="bnm">Bank Negara</button></div></div><p class="stamp"></p></div>
     <table>
       <thead><tr id="heads"></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <button id="add" type="button" aria-expanded="false" aria-controls="others"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>Add currency</button>
-    <div id="others" role="group" aria-label="Other currencies" hidden></div>
+    <button id="add" type="button" aria-expanded="false" aria-controls="others"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg><span data-t="add">Add currency</span></button>
+    <div id="others" role="group" data-a="others" aria-label="Other currencies" hidden></div>
   </section>
 
   <section id="view-settings" aria-labelledby="settings-h">
-    <h1 id="settings-h">Settings</h1>
+    <h1 id="settings-h" data-t="settings">Settings</h1>
     <div class="card">
-      <div class="set"><h2 id="look-h">Appearance</h2><div class="seg" role="group" aria-labelledby="look-h"><button type="button" data-look="auto">Auto</button><button type="button" data-look="light">Light</button><button type="button" data-look="dark">Dark</button></div></div>
+      <div class="set"><h2 id="lang-h" data-t="language">Language</h2><div class="seg" role="group" aria-labelledby="lang-h"><button type="button" data-pref="lang" value="en" lang="en">English</button><button type="button" data-pref="lang" value="ms" lang="ms">Melayu</button><button type="button" data-pref="lang" value="zh" lang="zh-Hans">中文</button></div></div>
+      <div class="set"><h2 id="look-h" data-t="look">Appearance</h2><div class="seg" role="group" aria-labelledby="look-h"><button type="button" data-pref="look" value="auto" data-t="auto">Auto</button><button type="button" data-pref="look" value="light" data-t="light">Light</button><button type="button" data-pref="look" value="dark" data-t="dark">Dark</button></div></div>
+      <div class="set"><h2 id="text-h" data-t="text">Text size</h2><div class="seg sizes" role="group" aria-labelledby="text-h"><button type="button" data-pref="text" value="normal" data-a="textNormal" aria-label="Normal">A</button><button type="button" data-pref="text" value="large" data-a="textLarge" aria-label="Large">A</button><button type="button" data-pref="text" value="largest" data-a="textLargest" aria-label="Largest">A</button></div></div>
       <details>
-        <summary><h2>How it works</h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <summary><h2 data-t="how">How it works</h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="note">
-          <h3>Live market</h3>
-          <p>Think of a fruit market. The price of mangoes goes up and down all day. Money has a price too, and this is its price right now.</p>
-          <p>It comes from Coinbase, a big American website where people trade digital money. The app checks it every 10 seconds. On weekends it mostly rests.</p>
-          <p>It is the middle price, between buying and selling, so use it as a guide.</p>
-          <h3>Bank Negara (BNM)</h3>
-          <p>Bank Negara is like the headmaster. It announces the official rate three times each working day: 9 am, 12 noon and 5 pm. It can come late, so check the date and time on the screen.</p>
-          <h3>Green and red</h3>
-          <p>A number flashes green when it goes up, and red when it goes down. “vs <span class="bnm">Bank Negara</span>” shows how far the live price is above or below the official one.</p>
-          <h3>Special rate</h3>
-          <p>Tap − or + to change the rate for your customer. The box below shows if they get more or less.</p>
+          <h3 data-t="liveTitle">Live market</h3>
+          <p data-t="note1">Think of a fruit market. The price of mangoes goes up and down all day. Money has a price too, and this is its price right now.</p>
+          <p data-t="note2">It comes from Coinbase, a big American website where people trade digital money. The app checks it every 10 seconds. On weekends it mostly rests.</p>
+          <p data-t="note3">It is the middle price, between buying and selling, so use it as a guide.</p>
+          <h3 data-t="bankTitle">Bank Negara (BNM)</h3>
+          <p data-t="note4">Bank Negara is like the headmaster. It announces the official rate three times each working day: 9 am, 12 noon and 5 pm. It can come late, so check the date and time on the screen.</p>
+          <h3 data-t="colours">Green and red</h3>
+          <p data-t="note5">A number flashes green when it goes up, and red when it goes down. “vs {bank}” shows how far the live price is above or below the official one.</p>
+          <h3 data-t="special">Special rate</h3>
+          <p data-t="note6">Tap − or + to change the rate for your customer. The box below shows if they get more or less.</p>
         </div>
       </details>
     </div>

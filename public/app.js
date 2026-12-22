@@ -1,4 +1,5 @@
 import { round, decimalsOf, isRate, parseAmount, newest, fromBnm, sideFor, convert, stepOf, looksWrong, liveRate, liveDecimals } from './calc.js';
+import { WORDS, LOCALE } from './lang.js';
 
 const $ = id => document.getElementById(id);
 const CURRENCIES = {
@@ -11,7 +12,8 @@ const CURRENCIES = {
 const ALL = Object.keys(CURRENCIES), CODES = ALL.filter(c => c !== 'MYR');
 const LISTED = ALL.slice(0, 12), OTHERS = ALL.slice(12); // the Rates tab starts with the first twelve, in this order
 const PER = { CNY: 100 }; // shown per 100, as on a bank's own screen
-const RELEASES = { '0900': '9:00 am', '1200': '12:00 noon', '1700': '5:00 pm' };
+const RELEASES = ['0900', '1200', '1700'];
+const lang = () => window.prefs.get('lang'), t = key => WORDS[lang()][key], nameOf = c => t('names')?.[c] ?? CURRENCIES[c][1];
 
 const deal = { code: 'USD', givesRinggit: true, amount: 100000, special: null };
 let sessions = null, offline = false;
@@ -37,7 +39,7 @@ const setSize = (el, text) => { el.classList.toggle('long', text.length > 11); e
  * `key` says what the figure is, so changing currency or amount is not mistaken for a price move.
  */
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const small = matchMedia('(max-width: 640px)'), bankNegara = () => small.matches ? 'BNM' : 'Bank Negara'; // short name where space is tight
+const small = matchMedia('(max-width: 640px)'), bankNegara = () => t(small.matches ? 'bankShort' : 'bank'); // short name where space is tight
 function show(el, key, value, text) {
   const field = el.tagName === 'INPUT' ? 'value' : 'textContent', was = el.shown;
   if (el[field] !== text) el[field] = text;
@@ -50,12 +52,12 @@ function show(el, key, value, text) {
 }
 
 function stamp(rates) {
-  const s = newest(sessions), day = o => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC', ...o }).format(new Date(`${s.date}T00:00:00Z`));
+  const s = newest(sessions), day = o => new Intl.DateTimeFormat(LOCALE[lang()], { day: 'numeric', month: 'short', timeZone: 'UTC', ...o }).format(new Date(`${s.date}T00:00:00Z`));
   if (isLive()) {
-    const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }).format(quotes.at).toLowerCase();
-    return `Live ${time}${rates && s ? ` · ${bankNegara()} ${day()}, ${RELEASES[s.key]}` : ''}`;
+    const time = new Intl.DateTimeFormat(LOCALE[lang()], { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Kuala_Lumpur' }).format(quotes.at);
+    return `${t('live')} ${time}${rates && s ? ` · ${bankNegara()} ${day()}${t('comma')}${t(s.key)}` : ''}`;
   }
-  return s ? `${offline ? 'Offline · ' : ''}${day({ year: 'numeric' })}, ${RELEASES[s.key]}` : offline ? 'No connection' : '';
+  return s ? `${offline ? `${t('offline')} · ` : ''}${day({ year: 'numeric' })}${t('comma')}${t(s.key)}` : offline ? t('noConnection') : '';
 }
 
 function draw() {
@@ -71,9 +73,9 @@ function draw() {
   show($('get'), key, now, now == null ? '–' : fmt(now, decimalsOf(gets)));
   setSize($('get'), $('get').textContent); setSize($('amount'), $('amount').value);
 
-  const name = live ? 'Live market' : bankNegara();
-  $('rate-name').textContent = special ? 'Special rate' : 'Rate';
-  $('rate-per').textContent = `${special ? '' : live ? 'Middle, ' : side === 'sell' ? 'Selling, ' : 'Buying, '}${unit} ${code}`;
+  const name = live ? t('liveMarket') : bankNegara();
+  $('rate-name').textContent = t(special ? 'special' : 'rate');
+  $('rate-per').textContent = `${special ? '' : t(live ? 'middle' : side === 'sell' ? 'selling' : 'buying') + t('comma')}${unit} ${code}`;
   if (document.activeElement !== $('rate')) show($('rate'), key, rate, rate ? fmtRate(rate) : '');
   $('rate').placeholder = base ? fmtRate(base) : '';
   const wrong = Boolean(special && base && looksWrong(special, base));
@@ -87,12 +89,11 @@ function draw() {
     $('base-name').textContent = name;
     show($('bank-rate'), key, base, fmtRate(base)); show($('bank-get'), key, plain, money(plain));
     $('gain').className = wrong || extra < 0 ? 'bad' : extra > 0 ? 'good' : '';
-    $('gain-name').textContent = wrong ? 'Check the rate' : extra < 0 ? 'Customer gets less' : extra > 0 ? 'Customer gets more' : 'Difference';
+    $('gain-name').textContent = t(wrong ? 'check' : extra < 0 ? 'less' : extra > 0 ? 'more' : 'difference');
     show($('gain-get'), key, extra, `${extra > 0 ? '+' : extra < 0 ? '−' : ''}${money(Math.abs(extra))}`);
   }
   document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
   document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; else b.textContent = bankNegara(); });
-  document.querySelector('.bnm').textContent = bankNegara();
 }
 
 /* The Rates tab: twelve currencies, and any others added on this device. */
@@ -104,11 +105,11 @@ function setAdded(list) {
   drawRates();
 }
 function drawRates() {
-  const live = isLive(), codes = [...LISTED, ...added], layout = [live, small.matches, ...codes].join();
+  const live = isLive(), codes = [...LISTED, ...added], layout = [live, small.matches, lang(), ...codes].join();
   if ($('rows').dataset.layout !== layout) { // build the rows once, then only change the figures
     $('rows').dataset.layout = layout;
-    $('heads').innerHTML = ['Currency', ...(live ? ['Live', bankNegara(), `vs ${bankNegara()}`] : ['Buying', 'Middle', 'Selling'])].map(h => `<th scope="col">${h}</th>`).join('');
-    $('rows').innerHTML = codes.map(c => `<tr data-code="${c}"><th scope="row"><span><img src="${flag(c)}" alt="" width="28" height="21"><span><b></b><small>${CURRENCIES[c][1]}</small></span></span></th>${'<td><span></span></td>'.repeat(3)}</tr>`).join('');
+    $('heads').innerHTML = [t('currency'), ...(live ? [t('live'), bankNegara(), t('versus') + bankNegara()] : [t('buying'), t('middle'), t('selling')])].map(h => `<th scope="col">${h}</th>`).join('');
+    $('rows').innerHTML = codes.map(c => `<tr data-code="${c}"><th scope="row"><span><img src="${flag(c)}" alt="" width="28" height="21"><span><b></b><small>${nameOf(c)}</small></span></span></th>${'<td><span></span></td>'.repeat(3)}</tr>`).join('');
     for (const b of $('others').children) b.setAttribute('aria-pressed', added.includes(b.dataset.code));
   }
   for (const row of $('rows').children) {
@@ -155,12 +156,11 @@ document.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click'
   wantLive = b.dataset.base === 'live'; try { localStorage.setItem(PICK, b.dataset.base); } catch { /* fine */ }
   setSpecial(deal.special); drawAll();
 }));
-$('others').innerHTML = OTHERS.map(c => `<button type="button" data-code="${c}" aria-label="${CURRENCIES[c][1]}"><img src="${flag(c)}" alt="" width="22" height="16">${c}</button>`).join('');
+$('others').innerHTML = OTHERS.map(c => `<button type="button" data-code="${c}"><img src="${flag(c)}" alt="" width="22" height="16">${c}</button>`).join('');
 on('others', 'click', e => { const c = e.target.closest('button')?.dataset.code; if (c) setAdded(added.includes(c) ? added.filter(x => x !== c) : [...added, c]); });
 on('add', 'click', () => { const open = $('others').hidden; $('others').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('others').scrollIntoView({ block: 'nearest' }); });
 on('swap', 'click', () => { deal.givesRinggit = !deal.givesRinggit; deal.special = null; draw(); });
 for (const id of ['give-pick', 'get-pick']) {
-  $(id).innerHTML = CODES.map(c => `<option value="${c}">${c} – ${CURRENCIES[c][1]}</option>`).join('');
   on(id, 'change', e => { deal.code = e.target.value; deal.special = null; e.target.blur(); draw(); });
 }
 function go() {
@@ -171,10 +171,19 @@ function go() {
 }
 addEventListener('hashchange', go);
 
-/* Settings: light, dark, or the same as the device (see theme.js) */
-const looks = [...document.querySelectorAll('[data-look]')], drawLook = () => looks.forEach(b => b.setAttribute('aria-pressed', b.dataset.look === window.theme.get()));
-looks.forEach(b => b.addEventListener('click', () => { window.theme.set(b.dataset.look); drawLook(); }));
-drawLook();
+/* Settings: language, colours and text size (kept by theme.js) */
+const fixed = [...document.querySelectorAll('[data-t], [data-a]')].map(el => ({ el, key: el.dataset.t ?? el.dataset.a, aria: !el.dataset.t, english: el.dataset.t ? el.textContent : el.getAttribute('aria-label') }));
+/** Puts the chosen language on everything that does not change with the rates. */
+function putWords() {
+  document.documentElement.lang = { en: 'en', ms: 'ms', zh: 'zh-Hans' }[lang()]; document.title = `RinggitFX – ${t('tagline')}`;
+  for (const { el, key, aria, english } of fixed) { const text = (lang() === 'en' ? english : t(key) ?? english).replace('{bank}', bankNegara()); if (aria) el.setAttribute('aria-label', text); else el.textContent = text; }
+  for (const id of ['give-pick', 'get-pick']) $(id).innerHTML = CODES.map(c => `<option value="${c}">${c} – ${nameOf(c)}</option>`).join('');
+  for (const b of $('others').children) b.setAttribute('aria-label', nameOf(b.dataset.code));
+  prefs.forEach(b => b.setAttribute('aria-pressed', b.value === window.prefs.get(b.dataset.pref)));
+  document.documentElement.classList.remove('wait');
+}
+const prefs = [...document.querySelectorAll('[data-pref]')];
+prefs.forEach(b => b.addEventListener('click', () => { if (window.prefs.set(b.dataset.pref, b.value)) again(); else { putWords(); drawAll(); } }));
 
 /* ---------- Getting the rates ---------- */
 const giveUp = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // AbortSignal.timeout, for older phones too
@@ -203,7 +212,7 @@ async function getBackup() {
   if (!behind || Date.now() - triedAt < 15 * 60e3) return;
   triedAt = Date.now(); try { localStorage.setItem(TRIED, triedAt); } catch { /* fine */ }
   const next = { ...sessions }; let better = false;
-  await Promise.all(Object.keys(RELEASES).map(async key => {
+  await Promise.all(RELEASES.map(async key => {
     try {
       const res = await fetch(`https://api.data.gov.my/data-catalogue/?id=exchangerates_daily_${key}&sort=-date&limit=3`, { signal: giveUp(12000), credentials: 'omit', referrerPolicy: 'no-referrer' });
       const by = Object.fromEntries((await res.json()).map(r => [r.rate_type, r])), date = by.buying?.date;
@@ -236,8 +245,10 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = '7dc88d5ecc'; // filled in by tools/version.mjs when publishing
+const VERSION = '1453c4d0d8'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
+/** Loads the page again and carries the current deal over. */
+function again() { try { sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value })); } catch { /* private mode */ } location.reload(); }
 /** Loads a newly published version, and carries the current deal over. Waits while someone is typing, unless the app was just reopened. */
 async function update(reopened = false) {
   const typing = () => !reopened && document.activeElement?.matches('input, select');
@@ -248,8 +259,7 @@ async function update(reopened = false) {
     const [last, at] = (sessionStorage.getItem(UPDATED) ?? '').split(' ');
     if (last === version && Date.now() - at < 3 * 60e3) return; // already tried a moment ago: never reload in circles
     sessionStorage.setItem(UPDATED, `${version} ${Date.now()}`);
-    sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value }));
-    location.reload();
+    again();
   } catch { /* offline, or storage is blocked: the next opening gets it */ }
 }
 try { // the deal from before an update
@@ -263,10 +273,10 @@ try { // the deal from before an update
 const refresh = async () => { if (!document.hidden) { update(); await getRates(); await getBackup(); } };
 const wake = () => { getLive(); refresh(); };
 
-go(); draw(); wake();
+putWords(); go(); draw(); wake();
 setInterval(getLive, 10e3);
 setInterval(refresh, 60e3);
 document.addEventListener('visibilitychange', () => { wake(); update(true); });
 addEventListener('online', wake);
-small.addEventListener?.('change', drawAll); // turned sideways, unfolded or resized
+small.addEventListener?.('change', () => { putWords(); drawAll(); }); // turned sideways, unfolded or resized
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
