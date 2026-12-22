@@ -18,7 +18,7 @@ export function tidy(raw) {
 async function release(session) {
   for (let left = 2; left; left--) {
     try {
-      const res = await fetch(`https://api.bnm.gov.my/public/exchange-rate?session=${session}&quote=rm`, { headers: { Accept: 'application/vnd.BNM.API.v1+json', 'User-Agent': 'tukar/2.0' }, signal: AbortSignal.timeout(6000) });
+      const res = await fetch(`https://api.bnm.gov.my/public/exchange-rate?session=${session}&quote=rm`, { headers: { Accept: 'application/vnd.BNM.API.v1+json', 'User-Agent': 'ringgitfx/1.0' }, signal: AbortSignal.timeout(6000) });
       if (res.ok) return tidy(await res.json());
       if (res.status === 404) return null;
     } catch { /* try once more */ }

@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tukar</title>
+<title>RinggitFX – Currency converter</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Ringgit converter with Bank Negara Malaysia rates.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.data.gov.my https://api.coinbase.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d1719" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-title" content="Tukar">
+<meta name="apple-mobile-web-app-title" content="RinggitFX">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
@@ -18,7 +18,7 @@
 </head>
 <body data-view="convert">
 <header>
-  <a class="logo" href="#convert"><img src="assets/icon.svg" alt="" width="32" height="32">Tukar</a>
+  <a class="logo" href="#convert"><img src="assets/icon.svg" alt="" width="34" height="34"><span>RinggitFX<small>Currency converter</small></span></a>
   <nav aria-label="Main"><a href="#convert">Convert</a><a href="#rates">Rates</a></nav>
 </header>
 
@@ -42,10 +42,10 @@
       </div>
     </div>
 
-    <div class="seg" role="group" aria-label="Which rate"><button type="button" data-base="live"><i></i>Live</button><button type="button" data-base="bnm">Bank Negara</button></div>
+    <div class="seg" role="group" aria-label="Which rate"><button type="button" data-base="live"><i></i>Live market</button><button type="button" data-base="bnm">Bank Negara</button></div>
 
     <div class="rate">
-      <label for="rate"><b id="rate-name"></b><small id="rate-per"></small></label>
+      <div><label for="rate" id="rate-name"></label><div class="per"><span id="rate-per"></span><button id="reset" type="button" hidden>Reset</button></div></div>
       <div id="step"><button id="less" type="button" aria-label="Lower the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input id="rate" inputmode="decimal" autocomplete="off" enterkeyhint="done"><button id="more" type="button" aria-label="Raise the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
     </div>
 
@@ -53,12 +53,11 @@
       <div id="gain"><dt id="gain-name"></dt><dd id="gain-get"></dd></div>
       <div><dt><span id="base-name"></span> <span id="bank-rate"></span></dt><dd id="bank-get"></dd></div>
     </dl>
-    <button id="reset" type="button" hidden></button>
     <p class="stamp"></p>
   </section>
 
   <section id="view-rates" aria-labelledby="rates-h">
-    <div class="head"><h1 id="rates-h">Rates</h1><div class="seg" role="group" aria-label="Which rate"><button type="button" data-base="live"><i></i>Live</button><button type="button" data-base="bnm">Bank Negara</button></div><p class="stamp"></p></div>
+    <div class="head"><h1 id="rates-h">Rates</h1><div class="seg" role="group" aria-label="Which rate"><button type="button" data-base="live"><i></i>Live market</button><button type="button" data-base="bnm">Bank Negara</button></div><p class="stamp"></p></div>
     <table>
       <thead><tr id="heads"></tr></thead>
       <tbody id="rows"></tbody>
@@ -67,7 +66,7 @@
     <div id="others" role="group" aria-label="Other currencies" hidden></div>
   </section>
 </main>
-<noscript><p>Tukar needs JavaScript to be turned on.</p></noscript>
+<noscript><p>RinggitFX needs JavaScript to be turned on.</p></noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>

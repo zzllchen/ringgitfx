@@ -1,4 +1,4 @@
-// Runs Tukar on this computer:  node server.mjs [--port 8130]
+// Runs RinggitFX on this computer:  node server.mjs [--port 8130]
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -17,5 +17,5 @@ http.createServer(async (req, res) => {
     const answer = await feeds[url]?.(), body = answer ? JSON.stringify(answer) : await readFile(file);
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(body);
   } catch { res.writeHead(404).end('Not found'); }
-}).on('error', e => { console.log(e.code === 'EADDRINUSE' ? `Tukar is already running. Open http://localhost:${PORT}` : e.message); process.exit(1); })
-  .listen(PORT, '127.0.0.1', () => console.log(`Tukar is open at http://localhost:${PORT}`));
+}).on('error', e => { console.log(e.code === 'EADDRINUSE' ? `RinggitFX is already running. Open http://localhost:${PORT}` : e.message); process.exit(1); })
+  .listen(PORT, '127.0.0.1', () => console.log(`RinggitFX is open at http://localhost:${PORT}`));

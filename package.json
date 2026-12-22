@@ -1,1 +1,1 @@
-{ "name": "tukar", "private": true, "type": "module", "scripts": { "start": "node server.mjs", "test": "node --test test/" } }
+{ "name": "ringgitfx", "private": true, "type": "module", "scripts": { "start": "node server.mjs", "test": "node --test test/", "deploy": "wrangler deploy && wrangler deploy --name tukar" } }

@@ -1,5 +1,5 @@
 {
-  "name": "tukar",
+  "name": "ringgitfx",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,

@@ -16,7 +16,7 @@ const RELEASES = { '0900': '9:00 am', '1200': '12:00 noon', '1700': '5:00 pm' };
 const deal = { code: 'USD', givesRinggit: true, amount: 100000, special: null };
 let sessions = null, offline = false;
 let quotes = null; // live market rates: { rates per US dollar, at }
-const PICK = 'tukar-base';
+const PICK = 'ringgitfx-base';
 let wantLive = true;
 try { wantLive = localStorage.getItem(PICK) !== 'bnm'; } catch { /* private mode */ }
 const isLive = () => wantLive && quotes != null && Date.now() - quotes.at < 120e3; // too old: back to Bank Negara
@@ -70,9 +70,9 @@ function draw() {
   show($('get'), key, now, now == null ? '–' : fmt(now, decimalsOf(gets)));
   setSize($('get'), $('get').textContent); setSize($('amount'), $('amount').value);
 
-  const name = live ? 'Live' : 'Bank Negara';
-  $('rate-name').textContent = special ? 'Special rate' : `${name} rate`;
-  $('rate-per').textContent = `${live ? 'Middle' : side === 'sell' ? 'Selling' : 'Buying'}, ${unit} ${code}`;
+  const name = live ? 'Live market' : 'Bank Negara';
+  $('rate-name').textContent = special ? 'Special rate' : 'Rate';
+  $('rate-per').textContent = `${special ? '' : live ? 'Middle, ' : side === 'sell' ? 'Selling, ' : 'Buying, '}${unit} ${code}`;
   if (document.activeElement !== $('rate')) show($('rate'), key, rate, rate ? fmtRate(rate) : '');
   $('rate').placeholder = base ? fmtRate(base) : '';
   const wrong = Boolean(special && base && looksWrong(special, base));
@@ -82,7 +82,7 @@ function draw() {
   $('compare').hidden = $('reset').hidden = !special || !base;
   if (special && base) {
     const extra = round(now - plain, decimalsOf(gets));
-    $('base-name').textContent = name; $('reset').textContent = `Back to ${name} rate`;
+    $('base-name').textContent = name;
     show($('bank-rate'), key, base, fmtRate(base)); show($('bank-get'), key, plain, money(plain));
     $('gain').className = wrong || extra < 0 ? 'bad' : 'good';
     $('gain-name').textContent = wrong ? 'Check the rate' : extra < 0 ? 'Customer gets less' : 'Customer gets more';
@@ -93,7 +93,7 @@ function draw() {
 }
 
 /* The Rates tab: twelve currencies, and any others added on this device. */
-const ADDED = 'tukar-added';
+const ADDED = 'ringgitfx-added';
 let added = [];
 try { added = JSON.parse(localStorage.getItem(ADDED)).filter((c, i, all) => OTHERS.includes(c) && all.indexOf(c) === i); } catch { /* none yet */ }
 function setAdded(list) {
@@ -169,9 +169,10 @@ function go() {
 addEventListener('hashchange', go);
 
 /* ---------- Getting the rates ---------- */
+const giveUp = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // AbortSignal.timeout, for older phones too
 async function getRates() {
   try {
-    const res = await fetch('data/latest.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+    const res = await fetch('data/latest.json', { cache: 'no-cache', signal: giveUp(15000) });
     if (!res.ok) throw new Error(res.status);
     const next = (await res.json()).sessions;
     offline = res.headers.get('x-from-cache') === '1';
@@ -184,7 +185,7 @@ async function getRates() {
  * Second route to the same Bank Negara numbers: Malaysia's open data portal, which a page may read directly.
  * Used only when the first copy may be behind. It allows four calls a minute, so at most three every 15 minutes.
  */
-const TRIED = 'tukar-backup-at';
+const TRIED = 'ringgitfx-backup-at';
 let triedAt = 0;
 try { triedAt = +localStorage.getItem(TRIED) || 0; } catch { /* private mode */ }
 async function getBackup() {
@@ -196,7 +197,7 @@ async function getBackup() {
   const next = { ...sessions }; let better = false;
   await Promise.all(Object.keys(RELEASES).map(async key => {
     try {
-      const res = await fetch(`https://api.data.gov.my/data-catalogue/?id=exchangerates_daily_${key}&sort=-date&limit=3`, { signal: AbortSignal.timeout(12000), credentials: 'omit', referrerPolicy: 'no-referrer' });
+      const res = await fetch(`https://api.data.gov.my/data-catalogue/?id=exchangerates_daily_${key}&sort=-date&limit=3`, { signal: giveUp(12000), credentials: 'omit', referrerPolicy: 'no-referrer' });
       const by = Object.fromEntries((await res.json()).map(r => [r.rate_type, r])), date = by.buying?.date;
       if (!/^\d{4}-\d\d-\d\d$/.test(date) || date !== by.selling?.date || date <= (next[key]?.date ?? '')) return;
       const rates = {};
@@ -216,7 +217,7 @@ async function getLive() {
   asking = true;
   for (const url of liveFrom) {
     try {
-      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000), credentials: 'omit', referrerPolicy: 'no-referrer' });
+      const res = await fetch(url, { cache: 'no-store', signal: giveUp(8000), credentials: 'omit', referrerPolicy: 'no-referrer' });
       if (res.status === 404) liveFrom = liveFrom.filter(u => u !== url);
       const { rates } = (await res.json()).data;
       if (+rates.MYR > 0) { quotes = { rates, at: Date.now() }; break; }
