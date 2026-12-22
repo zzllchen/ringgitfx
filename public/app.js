@@ -92,6 +92,7 @@ function draw() {
   }
   document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
   document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; else b.textContent = bankNegara(); });
+  document.querySelector('.bnm').textContent = bankNegara();
 }
 
 /* The Rates tab: twelve currencies, and any others added on this device. */
@@ -163,12 +164,17 @@ for (const id of ['give-pick', 'get-pick']) {
   on(id, 'change', e => { deal.code = e.target.value; deal.special = null; e.target.blur(); draw(); });
 }
 function go() {
-  const view = location.hash === '#rates' ? 'rates' : 'convert';
+  const view = ['rates', 'settings'].find(v => location.hash === `#${v}`) ?? 'convert';
   document.body.dataset.view = view;
   document.querySelectorAll('nav a').forEach(a => (a.hash === `#${view}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   scrollTo(0, 0);
 }
 addEventListener('hashchange', go);
+
+/* Settings: light, dark, or the same as the device (see theme.js) */
+const looks = [...document.querySelectorAll('[data-look]')], drawLook = () => looks.forEach(b => b.setAttribute('aria-pressed', b.dataset.look === window.theme.get()));
+looks.forEach(b => b.addEventListener('click', () => { window.theme.set(b.dataset.look); drawLook(); }));
+drawLook();
 
 /* ---------- Getting the rates ---------- */
 const giveUp = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // AbortSignal.timeout, for older phones too
@@ -230,7 +236,7 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = 'c7129db81a'; // filled in by tools/version.mjs when publishing
+const VERSION = '7dc88d5ecc'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
 /** Loads a newly published version, and carries the current deal over. Waits while someone is typing, unless the app was just reopened. */
 async function update(reopened = false) {

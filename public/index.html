@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d1719" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-title" content="RinggitFX">
+<script src="theme.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
@@ -19,7 +20,7 @@
 <body data-view="convert">
 <header>
   <a class="logo" href="#convert"><img src="assets/icon.svg" alt="" width="34" height="34"><span>Ringgit<b>FX</b><small>Currency converter</small></span></a>
-  <nav aria-label="Main"><a href="#convert">Convert</a><a href="#rates">Rates</a></nav>
+  <nav aria-label="Main"><a href="#convert">Convert</a><a href="#rates">Rates</a><a class="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a></nav>
 </header>
 
 <main>
@@ -64,6 +65,28 @@
     </table>
     <button id="add" type="button" aria-expanded="false" aria-controls="others"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>Add currency</button>
     <div id="others" role="group" aria-label="Other currencies" hidden></div>
+  </section>
+
+  <section id="view-settings" aria-labelledby="settings-h">
+    <h1 id="settings-h">Settings</h1>
+    <div class="card">
+      <div class="set"><h2 id="look-h">Appearance</h2><div class="seg" role="group" aria-labelledby="look-h"><button type="button" data-look="auto">Auto</button><button type="button" data-look="light">Light</button><button type="button" data-look="dark">Dark</button></div></div>
+      <details>
+        <summary><h2>How it works</h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="note">
+          <h3>Live market</h3>
+          <p>Think of a fruit market. The price of mangoes goes up and down all day. Money has a price too, and this is its price right now.</p>
+          <p>It comes from Coinbase, a big American website where people trade digital money. The app checks it every 10 seconds. On weekends it mostly rests.</p>
+          <p>It is the middle price, between buying and selling, so use it as a guide.</p>
+          <h3>Bank Negara (BNM)</h3>
+          <p>Bank Negara is like the headmaster. It announces the official rate three times each working day: 9 am, 12 noon and 5 pm. It can come late, so check the date and time on the screen.</p>
+          <h3>Green and red</h3>
+          <p>A number flashes green when it goes up, and red when it goes down. “vs <span class="bnm">Bank Negara</span>” shows how far the live price is above or below the official one.</p>
+          <h3>Special rate</h3>
+          <p>Tap − or + to change the rate for your customer. The box below shows if they get more or less.</p>
+        </div>
+      </details>
+    </div>
   </section>
 </main>
 <noscript><p>RinggitFX needs JavaScript to be turned on.</p></noscript>
