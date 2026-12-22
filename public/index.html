@@ -5,7 +5,7 @@
 <title>Tukar</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Ringgit converter with Bank Negara Malaysia rates.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.data.gov.my; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.data.gov.my https://api.coinbase.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d1719" media="(prefers-color-scheme: dark)">
@@ -42,6 +42,8 @@
       </div>
     </div>
 
+    <div class="seg" role="group" aria-label="Which rate"><button type="button" data-base="live"><i></i>Live</button><button type="button" data-base="bnm">Bank Negara</button></div>
+
     <div class="rate">
       <label for="rate"><b id="rate-name"></b><small id="rate-per"></small></label>
       <div id="step"><button id="less" type="button" aria-label="Lower the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input id="rate" inputmode="decimal" autocomplete="off" enterkeyhint="done"><button id="more" type="button" aria-label="Raise the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
@@ -49,18 +51,20 @@
 
     <dl id="compare" hidden>
       <div id="gain"><dt id="gain-name"></dt><dd id="gain-get"></dd></div>
-      <div><dt>Bank Negara <span id="bank-rate"></span></dt><dd id="bank-get"></dd></div>
+      <div><dt><span id="base-name"></span> <span id="bank-rate"></span></dt><dd id="bank-get"></dd></div>
     </dl>
-    <button id="reset" type="button" hidden>Back to Bank Negara rate</button>
+    <button id="reset" type="button" hidden></button>
     <p class="stamp"></p>
   </section>
 
   <section id="view-rates" aria-labelledby="rates-h">
-    <div class="head"><h1 id="rates-h">Bank Negara rates</h1><p class="stamp"></p></div>
+    <div class="head"><h1 id="rates-h">Rates</h1><div class="seg" role="group" aria-label="Which rate"><button type="button" data-base="live"><i></i>Live</button><button type="button" data-base="bnm">Bank Negara</button></div><p class="stamp"></p></div>
     <table>
-      <thead><tr><th scope="col">Currency</th><th scope="col">Buying</th><th scope="col">Middle</th><th scope="col">Selling</th></tr></thead>
+      <thead><tr id="heads"></tr></thead>
       <tbody id="rows"></tbody>
     </table>
+    <button id="add" type="button" aria-expanded="false" aria-controls="others"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>Add currency</button>
+    <div id="others" role="group" aria-label="Other currencies" hidden></div>
   </section>
 </main>
 <noscript><p>Tukar needs JavaScript to be turned on.</p></noscript>

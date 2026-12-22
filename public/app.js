@@ -1,71 +1,124 @@
-import { round, decimalsOf, isRate, parseAmount, newest, fromBnm, sideFor, convert, stepOf, looksWrong } from './calc.js';
+import { round, decimalsOf, isRate, parseAmount, newest, fromBnm, sideFor, convert, stepOf, looksWrong, liveRate, liveDecimals } from './calc.js';
 
 const $ = id => document.getElementById(id);
 const CURRENCIES = {
-  USD: ['us', 'US dollar'], SGD: ['sg', 'Singapore dollar'], EUR: ['eu', 'Euro'], GBP: ['gb', 'British pound'], AUD: ['au', 'Australian dollar'],
-  JPY: ['jp', 'Japanese yen'], CNY: ['cn', 'Chinese yuan'], HKD: ['hk', 'Hong Kong dollar'], THB: ['th', 'Thai baht'], IDR: ['id', 'Indonesian rupiah'], CAD: ['ca', 'Canadian dollar'],
+  AUD: ['au', 'Australian dollar'], CAD: ['ca', 'Canadian dollar'], CNY: ['cn', 'Chinese yuan'], EUR: ['eu', 'Euro'], GBP: ['gb', 'British pound'], HKD: ['hk', 'Hong Kong dollar'],
+  IDR: ['id', 'Indonesian rupiah'], JPY: ['jp', 'Japanese yen'], MYR: ['my', 'Malaysian ringgit'], SGD: ['sg', 'Singapore dollar'], THB: ['th', 'Thai baht'], USD: ['us', 'US dollar'],
   AED: ['ae', 'UAE dirham'], BND: ['bn', 'Brunei dollar'], CHF: ['ch', 'Swiss franc'], EGP: ['eg', 'Egyptian pound'], INR: ['in', 'Indian rupee'], KHR: ['kh', 'Cambodian riel'],
   KRW: ['kr', 'South Korean won'], MMK: ['mm', 'Myanmar kyat'], NPR: ['np', 'Nepalese rupee'], NZD: ['nz', 'New Zealand dollar'], PHP: ['ph', 'Philippine peso'],
   PKR: ['pk', 'Pakistani rupee'], SAR: ['sa', 'Saudi riyal'], TWD: ['tw', 'Taiwan dollar'], VND: ['vn', 'Vietnamese dong'],
 };
-const CODES = Object.keys(CURRENCIES);
+const ALL = Object.keys(CURRENCIES), CODES = ALL.filter(c => c !== 'MYR');
+const LISTED = ALL.slice(0, 12), OTHERS = ALL.slice(12); // the Rates tab starts with the first twelve, in this order
+const PER = { CNY: 100 }; // shown per 100, as on a bank's own screen
 const RELEASES = { '0900': '9:00 am', '1200': '12:00 noon', '1700': '5:00 pm' };
 
 const deal = { code: 'USD', givesRinggit: true, amount: 100000, special: null };
 let sessions = null, offline = false;
+let quotes = null; // live market rates: { rates per US dollar, at }
+const PICK = 'tukar-base';
+let wantLive = true;
+try { wantLive = localStorage.getItem(PICK) !== 'bnm'; } catch { /* private mode */ }
+const isLive = () => wantLive && quotes != null && Date.now() - quotes.at < 120e3; // too old: back to Bank Negara
+const RINGGIT = { unit: 1, buy: 1, mid: 1, sell: 1 };
+const bnmOf = code => (code === 'MYR' ? RINGGIT : fromBnm(newest(sessions)?.rates[code], PER[code]));
+const liveOf = code => { if (code === 'MYR') return 1; const b = bnmOf(code); return liveRate(quotes?.rates, code, b?.unit ?? PER[code], b?.mid); };
+/** The rate the deal starts from: the live middle rate, or Bank Negara buying or selling. */
+const baseRate = () => (isLive() ? liveOf(deal.code) : bnmOf(deal.code)?.[sideFor(deal.givesRinggit)]);
 
 /* ---------- Showing ---------- */
 const fmt = (n, d = 2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
-const fmtRate = n => n.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6, useGrouping: false });
-const flag = code => `assets/flags/${code === 'MYR' ? 'my' : CURRENCIES[code][0]}.svg`;
+const fmtRate = (n, live = isLive()) => n.toLocaleString('en-US', { minimumFractionDigits: live ? liveDecimals(n) : 4, maximumFractionDigits: 6, useGrouping: false });
+const flag = code => `assets/flags/${CURRENCIES[code][0]}.svg`;
 const setSize = (el, text) => { el.classList.toggle('long', text.length > 11); el.classList.toggle('xlong', text.length > 15); };
 
-function stamp() {
-  const s = newest(sessions);
-  if (!s) return offline ? 'No connection' : '';
-  const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${s.date}T00:00:00Z`));
-  return `${offline ? 'Offline · ' : ''}${day}, ${RELEASES[s.key]}`;
+/**
+ * Shows a figure and, when it moved, flashes it green or red: half a second of colour, then a one second fade.
+ * `key` says what the figure is, so changing currency or amount is not mistaken for a price move.
+ */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function show(el, key, value, text) {
+  const field = el.tagName === 'INPUT' ? 'value' : 'textContent', was = el.shown;
+  if (el[field] !== text) el[field] = text;
+  el.shown = { key, value, text };
+  if (!was || was.key !== key || was.text === text || value == null || was.value == null || value === was.value) return;
+  const move = value > was.value ? 'up' : 'down', on = { color: `var(--${move})`, backgroundColor: `var(--${move}-soft)` };
+  el.dataset.move = move;
+  el.flash?.cancel();
+  el.flash = el.animate(calm.matches ? [on, on] : [on, { ...on, offset: 1 / 3 }, {}], { duration: 1500, easing: 'ease-out' });
+}
+
+function stamp(rates) {
+  const s = newest(sessions), day = o => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC', ...o }).format(new Date(`${s.date}T00:00:00Z`));
+  if (isLive()) {
+    const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }).format(quotes.at).toLowerCase();
+    return `Live ${time}${rates && s ? ` · Bank Negara ${day()}, ${RELEASES[s.key]}` : ''}`;
+  }
+  return s ? `${offline ? 'Offline · ' : ''}${day({ year: 'numeric' })}, ${RELEASES[s.key]}` : offline ? 'No connection' : '';
 }
 
 function draw() {
-  const { code, givesRinggit, amount, special } = deal;
-  const bnm = fromBnm(newest(sessions)?.rates[code]), side = sideFor(givesRinggit), bank = bnm?.[side], rate = special ?? bank;
-  const gets = givesRinggit ? code : 'MYR';
+  const { code, givesRinggit, amount, special } = deal, live = isLive();
+  const unit = bnmOf(code)?.unit ?? PER[code] ?? 1, side = sideFor(givesRinggit), base = baseRate(), rate = special ?? base;
+  const gets = givesRinggit ? code : 'MYR', key = [live, code, givesRinggit, amount, special].join();
   for (const [box, c] of [['give', givesRinggit ? 'MYR' : code], ['get', gets]]) {
     $(`${box}-flag`).src = flag(c); $(`${box}-code`).textContent = c;
     $(`${box}-cur`).classList.toggle('fixed', c === 'MYR'); $(`${box}-pick`).disabled = c === 'MYR'; $(`${box}-pick`).value = code;
   }
-  const work = r => convert({ amount: amount ?? 0, code, unit: bnm?.unit, rate: r, givesRinggit });
-  const now = work(rate), plain = work(bank), money = n => `${fmt(n, decimalsOf(gets))} ${gets}`;
-  $('get').textContent = now == null ? '–' : fmt(now, decimalsOf(gets));
+  const work = r => convert({ amount: amount ?? 0, code, unit, rate: r, givesRinggit });
+  const now = work(rate), plain = work(base), money = n => `${fmt(n, decimalsOf(gets))} ${gets}`;
+  show($('get'), key, now, now == null ? '–' : fmt(now, decimalsOf(gets)));
   setSize($('get'), $('get').textContent); setSize($('amount'), $('amount').value);
 
-  $('rate-name').textContent = special ? 'Special rate' : 'Bank Negara rate';
-  $('rate-per').textContent = `${side === 'sell' ? 'Selling' : 'Buying'}, ${bnm?.unit ?? 1} ${code}`;
-  if (document.activeElement !== $('rate')) $('rate').value = rate ? fmtRate(rate) : '';
-  $('rate').placeholder = bank ? fmtRate(bank) : '';
-  const wrong = Boolean(special && bank && looksWrong(special, bank));
+  const name = live ? 'Live' : 'Bank Negara';
+  $('rate-name').textContent = special ? 'Special rate' : `${name} rate`;
+  $('rate-per').textContent = `${live ? 'Middle' : side === 'sell' ? 'Selling' : 'Buying'}, ${unit} ${code}`;
+  if (document.activeElement !== $('rate')) show($('rate'), key, rate, rate ? fmtRate(rate) : '');
+  $('rate').placeholder = base ? fmtRate(base) : '';
+  const wrong = Boolean(special && base && looksWrong(special, base));
   $('step').classList.toggle('wrong', wrong); $('rate').setAttribute('aria-invalid', wrong);
   for (const b of ['less', 'more']) $(b).disabled = !rate;
 
-  $('compare').hidden = $('reset').hidden = !special || !bank;
-  if (special && bank) {
+  $('compare').hidden = $('reset').hidden = !special || !base;
+  if (special && base) {
     const extra = round(now - plain, decimalsOf(gets));
-    $('bank-rate').textContent = fmtRate(bank); $('bank-get').textContent = money(plain);
+    $('base-name').textContent = name; $('reset').textContent = `Back to ${name} rate`;
+    show($('bank-rate'), key, base, fmtRate(base)); show($('bank-get'), key, plain, money(plain));
     $('gain').className = wrong || extra < 0 ? 'bad' : 'good';
     $('gain-name').textContent = wrong ? 'Check the rate' : extra < 0 ? 'Customer gets less' : 'Customer gets more';
-    $('gain-get').textContent = `${extra > 0 ? '+' : extra < 0 ? '−' : ''}${money(Math.abs(extra))}`;
+    show($('gain-get'), key, extra, `${extra > 0 ? '+' : extra < 0 ? '−' : ''}${money(Math.abs(extra))}`);
   }
-  document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(); e.classList.toggle('off', offline); });
+  document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
+  document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; });
 }
 
-function drawRates() {
-  const s = newest(sessions);
-  $('rows').innerHTML = CODES.filter(c => s?.rates[c]).map(c => {
-    const r = fromBnm(s.rates[c]);
-    return `<tr><th scope="row"><span><img src="${flag(c)}" alt="" width="28" height="21"><span><b>${r.unit > 1 ? `${r.unit} ` : ''}${c}</b><small>${CURRENCIES[c][1]}</small></span></span></th><td>${fmtRate(r.buy)}</td><td>${fmtRate(r.mid)}</td><td>${fmtRate(r.sell)}</td></tr>`;
-  }).join('');
+/* The Rates tab: twelve currencies, and any others added on this device. */
+const ADDED = 'tukar-added';
+let added = [];
+try { added = JSON.parse(localStorage.getItem(ADDED)).filter((c, i, all) => OTHERS.includes(c) && all.indexOf(c) === i); } catch { /* none yet */ }
+function setAdded(list) {
+  added = list; try { localStorage.setItem(ADDED, JSON.stringify(added)); } catch { /* private mode */ }
+  drawRates();
 }
+function drawRates() {
+  const live = isLive(), codes = [...LISTED, ...added], layout = [live, ...codes].join();
+  if ($('rows').dataset.layout !== layout) { // build the rows once, then only change the figures
+    $('rows').dataset.layout = layout;
+    $('heads').innerHTML = ['Currency', ...(live ? ['Live', 'Bank Negara', 'Change'] : ['Buying', 'Middle', 'Selling'])].map(h => `<th scope="col">${h}</th>`).join('');
+    $('rows').innerHTML = codes.map(c => `<tr data-code="${c}"><th scope="row"><span><img src="${flag(c)}" alt="" width="28" height="21"><span><b></b><small>${CURRENCIES[c][1]}</small></span></span></th>${'<td><span></span></td>'.repeat(3)}</tr>`).join('');
+    for (const b of $('others').children) b.setAttribute('aria-pressed', added.includes(b.dataset.code));
+  }
+  for (const row of $('rows').children) {
+    const c = row.dataset.code, b = bnmOf(c), [x, y, z] = row.querySelectorAll('td span'), put = (el, v, l = false) => show(el, c, v, v == null ? '–' : fmtRate(v, l));
+    row.querySelector('b').textContent = `${b?.unit > 1 ? `${b.unit} ` : ''}${c}`;
+    if (!live) { put(x, b?.buy); put(y, b?.mid); put(z, b?.sell); continue; }
+    const now = liveOf(c), move = now && b?.mid >= 0.1 ? round((now / b.mid - 1) * 100, 2) : null; // rupiah and dong: Bank Negara's figure is too rounded to compare
+    put(x, now, true); put(y, b?.mid);
+    show(z, c, move, move == null ? '–' : `${move > 0 ? '+' : move < 0 ? '−' : ''}${fmt(Math.abs(move))}%`);
+    z.className = move > 0 ? 'up' : move < 0 ? 'down' : '';
+  }
+}
+const drawAll = () => { draw(); drawRates(); };
 
 /* ---------- Typing and pressing ---------- */
 /** Adds the commas while typing and keeps the cursor where it was. "100k" becomes 100,000. */
@@ -81,11 +134,11 @@ function tidyAmount(el) {
   if (el.value[i - 1] === ',') i--; // before the comma, so backspace always removes a digit
   el.setSelectionRange(i, i);
 }
-const setSpecial = r => { const row = newest(sessions)?.rates[deal.code], bank = fromBnm(row)?.[sideFor(deal.givesRinggit)]; deal.special = isRate(r) && r !== bank ? r : null; };
+const setSpecial = r => { deal.special = isRate(r) && r !== baseRate() ? r : null; };
 const press = way => {
-  const bank = fromBnm(newest(sessions)?.rates[deal.code])?.[sideFor(deal.givesRinggit)], now = deal.special ?? bank;
+  const base = baseRate(), now = deal.special ?? base;
   if (!now) return;
-  setSpecial(round(now + way * stepOf(bank), 6)); $('rate').blur(); draw();
+  setSpecial(round(now + way * stepOf(base ?? now), 6)); $('rate').blur(); draw();
 };
 const on = (id, type, fn) => $(id).addEventListener(type, fn);
 on('amount', 'input', e => { tidyAmount(e.target); deal.amount = parseAmount(e.target.value); draw(); });
@@ -95,6 +148,13 @@ for (const id of ['amount', 'rate']) { on(id, 'focus', e => e.target.select()); 
 on('less', 'click', () => press(-1));
 on('more', 'click', () => press(1));
 on('reset', 'click', () => { deal.special = null; draw(); });
+document.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => {
+  wantLive = b.dataset.base === 'live'; try { localStorage.setItem(PICK, b.dataset.base); } catch { /* fine */ }
+  setSpecial(deal.special); drawAll();
+}));
+$('others').innerHTML = OTHERS.map(c => `<button type="button" data-code="${c}" aria-label="${CURRENCIES[c][1]}"><img src="${flag(c)}" alt="" width="22" height="16">${c}</button>`).join('');
+on('others', 'click', e => { const c = e.target.closest('button')?.dataset.code; if (c) setAdded(added.includes(c) ? added.filter(x => x !== c) : [...added, c]); });
+on('add', 'click', () => { const open = $('others').hidden; $('others').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('others').scrollIntoView({ block: 'nearest' }); });
 on('swap', 'click', () => { deal.givesRinggit = !deal.givesRinggit; deal.special = null; draw(); });
 for (const id of ['give-pick', 'get-pick']) {
   $(id).innerHTML = CODES.map(c => `<option value="${c}">${c} – ${CURRENCIES[c][1]}</option>`).join('');
@@ -118,7 +178,7 @@ async function getRates() {
     for (const [k, v] of Object.entries(sessions ?? {})) if (v.date > (next[k]?.date ?? '')) next[k] = v; // keep anything newer
     sessions = next;
   } catch { offline = true; }
-  draw(); drawRates();
+  drawAll();
 }
 /**
  * Second route to the same Bank Negara numbers: Malaysia's open data portal, which a page may read directly.
@@ -147,12 +207,30 @@ async function getBackup() {
       if (rates.USD) { next[key] = { date, rates }; better = true; }
     } catch { /* the first copy stays */ }
   }));
-  if (better) { sessions = next; offline = false; draw(); drawRates(); }
+  if (better) { sessions = next; offline = false; drawAll(); }
+}
+/** Live market rates, asked for every 10 seconds. Our own address first; the GitHub copy has none, so it asks Coinbase directly. */
+let liveFrom = ['data/live.json', 'https://api.coinbase.com/v2/exchange-rates?currency=USD'], asking = false;
+async function getLive() {
+  if (document.hidden || asking) return;
+  asking = true;
+  for (const url of liveFrom) {
+    try {
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000), credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (res.status === 404) liveFrom = liveFrom.filter(u => u !== url);
+      const { rates } = (await res.json()).data;
+      if (+rates.MYR > 0) { quotes = { rates, at: Date.now() }; break; }
+    } catch { /* try the next one */ }
+  }
+  asking = false;
+  drawAll();
 }
 const refresh = async () => { if (!document.hidden) { await getRates(); await getBackup(); } };
+const wake = () => { getLive(); refresh(); };
 
-go(); draw(); refresh();
+go(); draw(); wake();
+setInterval(getLive, 10e3);
 setInterval(refresh, 60e3);
-document.addEventListener('visibilitychange', refresh);
-addEventListener('online', refresh);
+document.addEventListener('visibilitychange', wake);
+addEventListener('online', wake);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

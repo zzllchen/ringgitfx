@@ -27,8 +27,12 @@ export function newest(sessions) {
   return best;
 }
 
-/** Turn a Bank Negara row [unit, buy, middle|null, sell] into a rate. */
-export const fromBnm = row => (row ? { unit: row[0], buy: row[1], mid: row[2] ?? round((row[1] + row[3]) / 2, 6), sell: row[3] } : null);
+/** Turn a Bank Negara row [unit, buy, middle|null, sell] into a rate, shown per `unit`. */
+export function fromBnm(row, unit = row?.[0]) {
+  if (!row) return null;
+  const per = n => round(n * unit / row[0], 6);
+  return { unit, buy: per(row[1]), mid: per(row[2] ?? (row[1] + row[3]) / 2), sell: per(row[3]) };
+}
 
 /** Customer gives ringgit: the bank sells foreign, so Selling. Customer gives foreign: the bank buys it, so Buying. */
 export const sideFor = givesRinggit => (givesRinggit ? 'sell' : 'buy');
@@ -44,3 +48,13 @@ export const stepOf = rate => 10 ** (Math.floor(Math.log10(rate)) - 3);
 
 /** A typed rate more than 5% away from Bank Negara is probably a typing mistake. */
 export const looksWrong = (rate, bank) => Math.abs(rate / bank - 1) > 0.05;
+
+/** Decimals shown for a live rate. Very small ones (rupiah, dong) need more to show any movement. */
+export const liveDecimals = rate => (rate < 0.1 ? 6 : 4);
+
+/** Live ringgit for `unit` of a currency, from rates per US dollar. Rounded to what is shown, so a calculator agrees. */
+export function liveRate(perDollar, code, unit = 1, bankMiddle = null) {
+  const r = unit * perDollar?.MYR / perDollar?.[code];
+  if (!isRate(r) || (bankMiddle && Math.abs(r / bankMiddle - 1) > 0.1)) return null; // over 10% away from Bank Negara: bad data
+  return round(r, liveDecimals(r));
+}

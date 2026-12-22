@@ -1,5 +1,5 @@
 // Reads Bank Negara Malaysia's official OpenAPI. A web page cannot read it directly (it sends no CORS header),
-// so worker.js (Cloudflare), server.mjs (this computer) and tools/refresh.mjs (GitHub) do it for the page.
+// so feeds.js (Cloudflare and this computer) and tools/refresh.mjs (GitHub) do it for the page.
 const good = n => typeof n === 'number' && Number.isFinite(n) && n > 0;
 
 /** One release as { date, updated, rates: { USD: [unit, buying, middle|null, selling] } } */

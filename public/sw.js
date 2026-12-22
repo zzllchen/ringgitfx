@@ -1,12 +1,12 @@
 // Keeps Tukar opening without a connection. Always asks the network first, so updates and new rates show at once.
-const CACHE = 'tukar-2';
+const CACHE = 'tukar-3';
 const SHELL = ['./', 'app.js', 'calc.js', 'styles.css', 'manifest.webmanifest', 'data/latest.json', 'assets/icon.svg', 'assets/fonts/plex-sans.woff2',
   ...'au ca cn eu gb hk id jp sg th us ae bn ch eg in kh kr mm np nz ph pk sa tw vn my'.split(' ').map(f => `assets/flags/${f}.svg`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => /^(tukar|rate-desk)/.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('/live.json')) return; // a live rate is never kept
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {

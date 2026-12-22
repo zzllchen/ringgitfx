@@ -51,6 +51,12 @@ test('Bank Negara answers are tidied', () => {
   assert.deepEqual(tidy({ data: [row('USD', 1, 4.1, 4.15, 4.2), row('EUR', 1, 5, null, 5.2), row('SDR', 1, 5, 5, 5), row('XXX', 1, null, 1, 1)] }), { date: '2026-01-02', updated: null, rates: { USD: [1, 4.1, 4.15, 4.2], EUR: [1, 5, null, 5.2] } });
   assert.equal(tidy({ data: [] }), null);
   assert.equal(c.fromBnm([1, 5, null, 5.2]).mid, 5.1);
+  assert.deepEqual(c.fromBnm([1, 0.61, 0.62, 0.63], 100), { unit: 100, buy: 61, mid: 62, sell: 63 });
+});
+test('live rates cross through the dollar', () => {
+  const d = { USD: '1', MYR: '4.2', EUR: '0.8', JPY: '160', IDR: '16800' };
+  assert.deepEqual([c.liveRate(d, 'USD'), c.liveRate(d, 'EUR'), c.liveRate(d, 'JPY', 100), c.liveRate(d, 'IDR', 100)], [4.2, 5.25, 2.625, 0.025]);
+  assert.deepEqual([c.liveRate(d, 'GBP'), c.liveRate(null, 'USD'), c.liveRate(d, 'USD', 1, 4.7), c.liveRate(d, 'USD', 1, 4.3)], [null, null, null, 4.2]);
 });
 test('every saved Bank Negara row is in order', async () => {
   const { sessions } = JSON.parse(await readFile(new URL('../public/data/latest.json', import.meta.url), 'utf8'));
