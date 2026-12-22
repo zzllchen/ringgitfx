@@ -79,13 +79,14 @@ function draw() {
   $('step').classList.toggle('wrong', wrong); $('rate').setAttribute('aria-invalid', wrong);
   for (const b of ['less', 'more']) $(b).disabled = !rate;
 
-  $('compare').hidden = $('reset').hidden = !special || !base;
-  if (special && base) {
+  $('reset').hidden = !special || !base;
+  $('compare').classList.toggle('empty', !base); // always keeps its place, so nothing jumps while the rate is changed
+  if (base) {
     const extra = round(now - plain, decimalsOf(gets));
     $('base-name').textContent = name;
     show($('bank-rate'), key, base, fmtRate(base)); show($('bank-get'), key, plain, money(plain));
-    $('gain').className = wrong || extra < 0 ? 'bad' : 'good';
-    $('gain-name').textContent = wrong ? 'Check the rate' : extra < 0 ? 'Customer gets less' : 'Customer gets more';
+    $('gain').className = wrong || extra < 0 ? 'bad' : extra > 0 ? 'good' : '';
+    $('gain-name').textContent = wrong ? 'Check the rate' : extra < 0 ? 'Customer gets less' : extra > 0 ? 'Customer gets more' : 'Difference';
     show($('gain-get'), key, extra, `${extra > 0 ? '+' : extra < 0 ? '−' : ''}${money(Math.abs(extra))}`);
   }
   document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
@@ -158,7 +159,7 @@ on('add', 'click', () => { const open = $('others').hidden; $('others').hidden =
 on('swap', 'click', () => { deal.givesRinggit = !deal.givesRinggit; deal.special = null; draw(); });
 for (const id of ['give-pick', 'get-pick']) {
   $(id).innerHTML = CODES.map(c => `<option value="${c}">${c} – ${CURRENCIES[c][1]}</option>`).join('');
-  on(id, 'change', e => { deal.code = e.target.value; deal.special = null; draw(); });
+  on(id, 'change', e => { deal.code = e.target.value; deal.special = null; e.target.blur(); draw(); });
 }
 function go() {
   const view = location.hash === '#rates' ? 'rates' : 'convert';
@@ -226,12 +227,38 @@ async function getLive() {
   asking = false;
   drawAll();
 }
-const refresh = async () => { if (!document.hidden) { await getRates(); await getBackup(); } };
+
+/* ---------- Updating itself ---------- */
+const VERSION = '314ad92f01'; // filled in by tools/version.mjs when publishing
+const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
+/** Loads a newly published version, and carries the current deal over. Waits while someone is typing, unless the app was just reopened. */
+async function update(reopened = false) {
+  const typing = () => !reopened && document.activeElement?.matches('input, select');
+  if (document.hidden || typing()) return;
+  try {
+    const { version } = await (await fetch('version.json', { cache: 'no-store', signal: giveUp(8000) })).json();
+    if (!version || version === VERSION || typing()) return;
+    const [last, at] = (sessionStorage.getItem(UPDATED) ?? '').split(' ');
+    if (last === version && Date.now() - at < 3 * 60e3) return; // already tried a moment ago: never reload in circles
+    sessionStorage.setItem(UPDATED, `${version} ${Date.now()}`);
+    sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value }));
+    location.reload();
+  } catch { /* offline, or storage is blocked: the next opening gets it */ }
+}
+try { // the deal from before an update
+  const d = JSON.parse(sessionStorage.getItem(DEAL)); sessionStorage.removeItem(DEAL);
+  if (d && CODES.includes(d.code)) {
+    Object.assign(deal, { code: d.code, givesRinggit: d.givesRinggit !== false, amount: d.amount >= 0 ? d.amount : null, special: isRate(d.special) ? d.special : null });
+    $('amount').value = d.typed ?? (d.amount == null ? '' : d.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })); tidyAmount($('amount'));
+  }
+} catch { /* start fresh */ }
+
+const refresh = async () => { if (!document.hidden) { update(); await getRates(); await getBackup(); } };
 const wake = () => { getLive(); refresh(); };
 
 go(); draw(); wake();
 setInterval(getLive, 10e3);
 setInterval(refresh, 60e3);
-document.addEventListener('visibilitychange', wake);
+document.addEventListener('visibilitychange', () => { wake(); update(true); });
 addEventListener('online', wake);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

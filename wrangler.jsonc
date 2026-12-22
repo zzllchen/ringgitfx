@@ -1,6 +1,7 @@
 {
   "name": "ringgitfx",
   "main": "worker.js",
+  "build": { "command": "node tools/version.mjs" },
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
