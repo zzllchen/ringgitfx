@@ -7,15 +7,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
-  actions: write
 concurrency: { group: pages, cancel-in-progress: false }
 jobs:
-  publish:
+  rates:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    outputs: { new: '${{ steps.new.outputs.yes }}' }
     env:
       SITE: https://zzllchen.github.io/rate-desk
     steps:
@@ -43,11 +40,17 @@ jobs:
         run: mkdir _site && cp -r index.html app.js calc.js styles.css sw.js manifest.webmanifest assets data _site/
       - if: steps.new.outputs.yes
         uses: actions/upload-pages-artifact@v5
-      - if: steps.new.outputs.yes
-        id: deploy
+  publish:   # a separate job, so GitHub has registered the upload before it is looked up
+    needs: rates
+    if: needs.rates.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write, actions: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - id: deploy
         uses: actions/deploy-pages@v5
       - name: Keep the schedule alive   # GitHub stops schedules after 60 quiet days
-        if: steps.new.outputs.yes
         continue-on-error: true
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/rates.yml/enable"
