@@ -1,4 +1,5 @@
 my-margins.json
 tukar-backup-*.json
 node_modules/
+.wrangler/
 *.tmp

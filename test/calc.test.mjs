@@ -1,81 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import * as c from '../calc.js';
+import * as c from '../public/calc.js';
+import { tidy } from '../bnm.js';
 
 // Made-up rates with easy numbers.
-const rates = {
-  USD: { unit: 1, buy: 4.1, mid: 4.15, sell: 4.2 },
-  CNY: { unit: 100, buy: 61, mid: 62, sell: 63 },
-  JPY: { unit: 100, buy: 2.5, mid: 2.55, sell: 2.6 },
-  IDR: { unit: 100, buy: 0.022, mid: 0.0225, sell: 0.023 },
-};
-const d = o => c.deal({ rates, ...o });
+const go = (amount, code, unit, rate, givesRinggit) => c.convert({ amount, code, unit, rate, givesRinggit });
 
-test('customer sells foreign: the bank uses Buying', () => {
-  assert.equal(d({ from: 'USD', to: 'MYR', amount: 1000 }).get, 4100);
-  assert.equal(d({ from: 'CNY', to: 'MYR', amount: 5000 }).get, 3050);
-  assert.equal(d({ from: 'IDR', to: 'MYR', amount: 1000000 }).get, 220);
+test('customer gives ringgit', () => {
+  assert.equal(go(100000, 'USD', 1, 4.2, true), 23809.52);
+  assert.equal(go(630, 'CNY', 100, 63, true), 1000);
+  assert.equal(go(1000, 'JPY', 100, 2.6, true), 38462); // yen has no cents
 });
-test('customer buys foreign: the bank uses Selling', () => {
-  assert.equal(d({ from: 'MYR', to: 'USD', amount: 4200 }).get, 1000);
-  assert.equal(d({ from: 'MYR', to: 'CNY', amount: 630 }).get, 1000);
-  assert.equal(d({ from: 'MYR', to: 'JPY', amount: 1000 }).get, 38462);
+test('customer gives foreign', () => {
+  assert.equal(go(1000, 'USD', 1, 4.1, false), 4100);
+  assert.equal(go(1000000, 'IDR', 100, 0.022, false), 220);
 });
-test('typing the amount wanted works backwards', () => {
-  assert.equal(d({ from: 'MYR', to: 'USD', amount: 1000, typed: 'get' }).give, 4200);
-  assert.equal(d({ from: 'USD', to: 'MYR', amount: 4100, typed: 'get' }).give, 1000);
+test('a better rate gives the customer more, either way round', () => {
+  assert.ok(go(100000, 'USD', 1, 4.18, true) > go(100000, 'USD', 1, 4.2, true));
+  assert.ok(go(100000, 'USD', 1, 4.12, false) > go(100000, 'USD', 1, 4.1, false));
 });
-test('two foreign currencies go through ringgit: Buying then Selling', () => {
-  const r = d({ from: 'USD', to: 'CNY', amount: 1000 });
-  assert.equal(r.get, 6507.94); // 1000 x 4.1 = 4100.00; / 0.63
-  assert.equal(r.ringgit, 4100);
-  assert.deepEqual(r.legs.map(l => l.side), ['buy', 'sell']);
+test('nothing to work out', () => {
+  assert.equal(go(null, 'USD', 1, 4.2, true), null);
+  assert.equal(go(100, 'USD', 1, null, true), null);
+  assert.equal(go(100, 'USD', undefined, 4.2, true), null);
+  assert.equal(go(0, 'USD', 1, 4.2, true), 0);
 });
-test('margin against the middle rate', () => {
-  assert.equal(d({ from: 'USD', to: 'MYR', amount: 1000 }).margin, 50);
-  assert.equal(d({ from: 'MYR', to: 'USD', amount: 4200 }).margin, 50);
-  assert.equal(d({ from: 'USD', to: 'MYR', amount: 1000, basis: 'middle' }).margin, 0);
-});
-test('special rate, fee and 5 sen rounding', () => {
-  assert.equal(d({ from: 'USD', to: 'MYR', amount: 1000, special: { buy: 4.12 } }).get, 4120);
-  assert.equal(d({ from: 'USD', to: 'MYR', amount: 1000, fee: 10 }).receives, 4090);
-  assert.equal(d({ from: 'MYR', to: 'USD', amount: 4200, fee: 10 }).pays, 4210);
-  assert.equal(d({ from: 'USD', to: 'CNY', amount: 1000, fee: 10 }).feeSeparate, true);
-  assert.equal(d({ from: 'USD', to: 'MYR', amount: 33.04, cash: true }).get, 135.45); // 135.464
-  assert.deepEqual([1.02, 1.03, 1.07, 1.08, 2.675].map(c.roundCash), [1, 1.05, 1.05, 1.1, 2.7]);
+test('Selling when the customer gives ringgit, Buying when they give foreign', () => {
+  assert.deepEqual([c.sideFor(true), c.sideFor(false)], ['sell', 'buy']);
 });
 test('rounding has no binary noise', () => {
   assert.deepEqual([c.round(1.005), c.round(8.345), c.round(1.255), c.round(-1.005)], [1.01, 8.35, 1.26, -1.01]);
 });
 test('reading typed amounts', () => {
-  assert.deepEqual(['1,250.50', 'RM 1 250', '10k', '1.5m', '.5'].map(c.parseAmount), [1250.5, 1250, 10000, 1500000, 0.5]);
+  assert.deepEqual(['1,250.50', 'RM 1 250', '100k', '1.5m', '.5'].map(c.parseAmount), [1250.5, 1250, 100000, 1500000, 0.5]);
   assert.deepEqual(['', 'abc', '1.2.3', '-5'].map(c.parseAmount), [null, null, null, null]);
 });
-test('own rates follow Bank Negara with a margin', () => {
-  const bnm = { unit: 1, buy: 4.182, mid: 4.1835, sell: 4.185 };
-  assert.deepEqual(c.ownRate({ mode: 'auto', type: 'amount', buy: 0.05, sell: 0.05 }, bnm), { unit: 1, buy: 4.1335, sell: 4.2335, mid: 4.1835 });
-  assert.deepEqual(c.ownRate({ mode: 'auto', type: 'percent', buy: 1, sell: 2 }, bnm), { unit: 1, buy: 4.1417, sell: 4.2672, mid: 4.1835 });
-  assert.equal(c.ownRate({ mode: 'fixed', unit: 1, buy: 4, sell: null }, bnm), null);
+test('+ and - steps, and the typing check', () => {
+  assert.deepEqual([4.185, 0.6239, 12.25, 0.0227].map(r => c.round(c.stepOf(r), 6)), [0.001, 0.0001, 0.01, 0.00001]);
+  assert.deepEqual([c.looksWrong(4.15, 4.185), c.looksWrong(41.5, 4.185), c.looksWrong(0.415, 4.185)], [false, true, true]);
 });
-test('warnings', () => {
-  const bnm = { unit: 1, buy: 4.182, mid: 4.1835, sell: 4.185 };
-  assert.equal(c.checkRate({ unit: 1, buy: 4.13, mid: 4.18, sell: 4.24 }, bnm), null);
-  assert.equal(c.checkRate({ unit: 1, buy: 4.3, mid: 4.25, sell: 4.2 }, bnm).level, 'bad');
-  assert.match(c.checkRate({ unit: 1, buy: 41.3, mid: 41.8, sell: 42.4 }, bnm).text, /unit/);
-  assert.match(c.checkRate({ unit: 1, buy: 4.19, mid: 4.2, sell: 4.24 }, bnm).text, /above the Bank Negara middle/);
+test('newest release: date first, then time of day', () => {
+  const s = (date) => ({ date, rates: {} });
+  assert.equal(c.newest({ '0900': s('2026-01-02'), 1200: s('2026-01-02'), 1700: s('2026-01-01') }).key, '1200');
+  assert.equal(c.newest({ '0900': s('2026-01-02'), 1200: s('2026-01-01'), 1700: s('2026-01-01') }).key, '0900');
+  assert.equal(c.newest(null), null);
 });
-test('pasting a rate sheet', () => {
-  const r = c.parsePasted('USD 4.1 4.15 4.2\nChina\tCNY\tMYR\t61.25\t62.25\t63.25\nEUR 4.42 4.51\nhello', ['USD', 'CNY', 'EUR']);
-  assert.deepEqual(r.found, [{ code: 'USD', buy: 4.1, mid: 4.15, sell: 4.2 }, { code: 'CNY', buy: 61.25, mid: 62.25, sell: 63.25 }, { code: 'EUR', buy: 4.42, mid: null, sell: 4.51 }]);
-  assert.deepEqual(r.skipped, ['hello']);
+test('Bank Negara answers are tidied', () => {
+  const row = (currency_code, unit, b, m, s) => ({ currency_code, unit, rate: { date: '2026-01-02', buying_rate: b, middle_rate: m, selling_rate: s } });
+  assert.deepEqual(tidy({ data: [row('USD', 1, 4.1, 4.15, 4.2), row('EUR', 1, 5, null, 5.2), row('SDR', 1, 5, 5, 5), row('XXX', 1, null, 1, 1)] }), { date: '2026-01-02', updated: null, rates: { USD: [1, 4.1, 4.15, 4.2], EUR: [1, 5, null, 5.2] } });
+  assert.equal(tidy({ data: [] }), null);
+  assert.equal(c.fromBnm([1, 5, null, 5.2]).mid, 5.1);
 });
-test('every live Bank Negara row converts cleanly', async () => {
-  const { sessions } = JSON.parse(await readFile(new URL('../data/latest.json', import.meta.url), 'utf8'));
-  for (const s of Object.values(sessions)) for (const [code, row] of Object.entries(s.rates)) {
-    const r = c.fromBnm(row);
-    assert.ok(r.buy <= r.mid && r.mid <= r.sell, code);
-    const back = c.deal({ from: code, to: 'MYR', amount: 1e6, rates: { [code]: r } });
-    assert.ok(Math.abs(back.get - 1e6 * row[1] / row[0]) < 0.011, code);
-  }
+test('every saved Bank Negara row is in order', async () => {
+  const { sessions } = JSON.parse(await readFile(new URL('../public/data/latest.json', import.meta.url), 'utf8'));
+  for (const s of Object.values(sessions)) for (const [code, row] of Object.entries(s.rates)) { const r = c.fromBnm(row); assert.ok(r.buy <= r.mid && r.mid <= r.sell, code); }
 });

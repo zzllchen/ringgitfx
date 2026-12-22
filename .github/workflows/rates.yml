@@ -21,25 +21,20 @@ jobs:
         with: { node-version: 24 }
       - name: Start from the rates already online
         run: |
-          for f in latest history; do
-            if curl -sfL -m 30 -o "/tmp/$f.json" "$SITE/data/$f.json?t=$GITHUB_RUN_ID" && node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "/tmp/$f.json"; then cp "/tmp/$f.json" "data/$f.json"; fi
-          done
-          cat data/*.json | sha256sum > /tmp/before
+          if curl -sfL -m 30 -o /tmp/latest.json "$SITE/data/latest.json?t=$GITHUB_RUN_ID" && node -e 'JSON.parse(require("fs").readFileSync("/tmp/latest.json", "utf8"))'; then cp /tmp/latest.json public/data/latest.json; fi
+          sha256sum public/data/latest.json > /tmp/before
       - name: Ask Bank Negara for new rates
         continue-on-error: true
-        run: node tools/bnm.mjs
+        run: node tools/refresh.mjs
       - name: Test the maths
         run: node --test test/calc.test.mjs
       - name: Anything new?
         id: new
         run: |
-          cat data/*.json | sha256sum > /tmp/after
-          if [ "$GITHUB_EVENT_NAME" != schedule ] || ! cmp -s /tmp/before /tmp/after; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Gather the public files
-        if: steps.new.outputs.yes
-        run: mkdir _site && cp -r index.html app.js calc.js styles.css sw.js manifest.webmanifest assets data _site/
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || ! sha256sum --status -c /tmp/before; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.new.outputs.yes
         uses: actions/upload-pages-artifact@v5
+        with: { path: public }
   publish:   # a separate job, so GitHub has registered the upload before it is looked up
     needs: rates
     if: needs.rates.outputs.new == 'true'

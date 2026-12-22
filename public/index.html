@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tukar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Ringgit converter with Bank Negara Malaysia rates.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.data.gov.my; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1719" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Tukar">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="assets/fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-view="convert">
+<header>
+  <a class="logo" href="#convert"><img src="assets/icon.svg" alt="" width="32" height="32">Tukar</a>
+  <nav aria-label="Main"><a href="#convert">Convert</a><a href="#rates">Rates</a></nav>
+</header>
+
+<main>
+  <section id="view-convert" aria-label="Convert">
+    <div class="boxes">
+      <div class="box">
+        <label for="amount">Customer gives</label>
+        <div class="row">
+          <span class="cur" id="give-cur"><img id="give-flag" alt="" width="28" height="21"><b id="give-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="give-pick" aria-label="Currency"></select></span>
+          <input id="amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" value="100,000">
+        </div>
+      </div>
+      <button id="swap" type="button" aria-label="Swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15m0 0-3.5-3.5M7 19l3.5-3.5M17 20V5m0 0-3.5 3.5M17 5l3.5 3.5"/></svg></button>
+      <div class="box result">
+        <label for="get">Customer gets</label>
+        <div class="row">
+          <span class="cur" id="get-cur"><img id="get-flag" alt="" width="28" height="21"><b id="get-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="get-pick" aria-label="Currency"></select></span>
+          <output id="get" for="amount rate" aria-live="polite">–</output>
+        </div>
+      </div>
+    </div>
+
+    <div class="rate">
+      <label for="rate"><b id="rate-name"></b><small id="rate-per"></small></label>
+      <div id="step"><button id="less" type="button" aria-label="Lower the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input id="rate" inputmode="decimal" autocomplete="off" enterkeyhint="done"><button id="more" type="button" aria-label="Raise the rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
+    </div>
+
+    <dl id="compare" hidden>
+      <div id="gain"><dt id="gain-name"></dt><dd id="gain-get"></dd></div>
+      <div><dt>Bank Negara <span id="bank-rate"></span></dt><dd id="bank-get"></dd></div>
+    </dl>
+    <button id="reset" type="button" hidden>Back to Bank Negara rate</button>
+    <p class="stamp"></p>
+  </section>
+
+  <section id="view-rates" aria-labelledby="rates-h">
+    <div class="head"><h1 id="rates-h">Bank Negara rates</h1><p class="stamp"></p></div>
+    <table>
+      <thead><tr><th scope="col">Currency</th><th scope="col">Buying</th><th scope="col">Middle</th><th scope="col">Selling</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+<noscript><p>Tukar needs JavaScript to be turned on.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
