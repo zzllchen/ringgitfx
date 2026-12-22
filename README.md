@@ -6,7 +6,7 @@ A currency converter for a bank counter, on phone and computer.
 - **Rates:** twelve currencies for monitoring. Add currency shows more. A figure flashes green when it rises and red when it falls.
 
 Both screens switch between two sources:
-- **Live market:** market middle rate from Coinbase's public rates, checked every 10 seconds. Change compares it with the Bank Negara middle rate.
+- **Live market:** market middle rate from Coinbase's public rates, checked every 10 seconds. "vs Bank Negara" compares it with the Bank Negara middle rate.
 - **Bank Negara:** official OpenAPI, published at 9:00 am, noon and 5:00 pm on working days, checked every minute. If that copy is behind, the page reads the same numbers from data.gov.my. Customer gives ringgit: **selling** rate. Customer gives foreign currency: **buying** rate.
 
 Results are rounded once, at the end. If Live stops for two minutes, the page goes back to Bank Negara by itself.

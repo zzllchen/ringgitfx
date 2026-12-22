@@ -37,6 +37,7 @@ const setSize = (el, text) => { el.classList.toggle('long', text.length > 11); e
  * `key` says what the figure is, so changing currency or amount is not mistaken for a price move.
  */
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const small = matchMedia('(max-width: 640px)'), bankNegara = () => small.matches ? 'BNM' : 'Bank Negara'; // short name where space is tight
 function show(el, key, value, text) {
   const field = el.tagName === 'INPUT' ? 'value' : 'textContent', was = el.shown;
   if (el[field] !== text) el[field] = text;
@@ -52,7 +53,7 @@ function stamp(rates) {
   const s = newest(sessions), day = o => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC', ...o }).format(new Date(`${s.date}T00:00:00Z`));
   if (isLive()) {
     const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }).format(quotes.at).toLowerCase();
-    return `Live ${time}${rates && s ? ` · Bank Negara ${day()}, ${RELEASES[s.key]}` : ''}`;
+    return `Live ${time}${rates && s ? ` · ${bankNegara()} ${day()}, ${RELEASES[s.key]}` : ''}`;
   }
   return s ? `${offline ? 'Offline · ' : ''}${day({ year: 'numeric' })}, ${RELEASES[s.key]}` : offline ? 'No connection' : '';
 }
@@ -70,7 +71,7 @@ function draw() {
   show($('get'), key, now, now == null ? '–' : fmt(now, decimalsOf(gets)));
   setSize($('get'), $('get').textContent); setSize($('amount'), $('amount').value);
 
-  const name = live ? 'Live market' : 'Bank Negara';
+  const name = live ? 'Live market' : bankNegara();
   $('rate-name').textContent = special ? 'Special rate' : 'Rate';
   $('rate-per').textContent = `${special ? '' : live ? 'Middle, ' : side === 'sell' ? 'Selling, ' : 'Buying, '}${unit} ${code}`;
   if (document.activeElement !== $('rate')) show($('rate'), key, rate, rate ? fmtRate(rate) : '');
@@ -90,7 +91,7 @@ function draw() {
     show($('gain-get'), key, extra, `${extra > 0 ? '+' : extra < 0 ? '−' : ''}${money(Math.abs(extra))}`);
   }
   document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
-  document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; });
+  document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; else b.textContent = bankNegara(); });
 }
 
 /* The Rates tab: twelve currencies, and any others added on this device. */
@@ -102,10 +103,10 @@ function setAdded(list) {
   drawRates();
 }
 function drawRates() {
-  const live = isLive(), codes = [...LISTED, ...added], layout = [live, ...codes].join();
+  const live = isLive(), codes = [...LISTED, ...added], layout = [live, small.matches, ...codes].join();
   if ($('rows').dataset.layout !== layout) { // build the rows once, then only change the figures
     $('rows').dataset.layout = layout;
-    $('heads').innerHTML = ['Currency', ...(live ? ['Live', 'Bank Negara', 'Change'] : ['Buying', 'Middle', 'Selling'])].map(h => `<th scope="col">${h}</th>`).join('');
+    $('heads').innerHTML = ['Currency', ...(live ? ['Live', bankNegara(), `vs ${bankNegara()}`] : ['Buying', 'Middle', 'Selling'])].map(h => `<th scope="col">${h}</th>`).join('');
     $('rows').innerHTML = codes.map(c => `<tr data-code="${c}"><th scope="row"><span><img src="${flag(c)}" alt="" width="28" height="21"><span><b></b><small>${CURRENCIES[c][1]}</small></span></span></th>${'<td><span></span></td>'.repeat(3)}</tr>`).join('');
     for (const b of $('others').children) b.setAttribute('aria-pressed', added.includes(b.dataset.code));
   }
@@ -229,7 +230,7 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = '314ad92f01'; // filled in by tools/version.mjs when publishing
+const VERSION = 'c7129db81a'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
 /** Loads a newly published version, and carries the current deal over. Waits while someone is typing, unless the app was just reopened. */
 async function update(reopened = false) {
@@ -261,4 +262,5 @@ setInterval(getLive, 10e3);
 setInterval(refresh, 60e3);
 document.addEventListener('visibilitychange', () => { wake(); update(true); });
 addEventListener('online', wake);
+small.addEventListener?.('change', drawAll); // turned sideways, unfolded or resized
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

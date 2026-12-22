@@ -102,6 +102,7 @@ body[data-view=convert] #view-rates,body[data-view=rates] #view-convert{display:
 .head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 24px;margin-bottom:12px}
 .head .stamp{grid-column:1/-1}
 .head .seg button{flex:1 1 auto}
+@media(max-width:560px){.head .seg button{flex:1}}
 #add{display:inline-flex;align-items:center;gap:6px;min-height:48px;margin-top:4px;padding:0;border:0;background:none;color:var(--brand);font-weight:500}
 #add svg{width:18px;height:18px;transition:transform .15s}
 #add[aria-expanded=true] svg{transform:rotate(45deg)}
@@ -180,9 +181,10 @@ td span{display:inline-block;padding:2px 6px;margin-right:-6px}
   :root{--head:60px;--rest:242px}
   .head{row-gap:4px;margin-bottom:6px}thead th{height:32px}#add{margin-top:0}
 }
-@media(min-width:561px){
-  thead th:first-child{width:44%}
-  tbody th>span>span{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+@media(min-width:561px) and (max-width:640px){tbody small{display:none}}
+@media(min-width:641px){
+  thead th:first-child{width:39.5%}
+  tbody th>span{gap:10px}tbody th>span>span{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
 }
 /* Large monitors: everything grows together */
 @media(min-width:1800px) and (min-height:800px){:root{--zoom:1.15}}
