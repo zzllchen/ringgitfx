@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rate Desk</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Ringgit exchange rates from Bank Negara Malaysia, your own counter rates, and a deal calculator.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.coinbase.com https://api.data.gov.my; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#063f52">
+<meta name="apple-mobile-web-app-title" content="Rate Desk">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="assets/fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-view="convert">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-convert" viewBox="0 0 24 24"><path d="M7 4v15m0 0-3.5-3.5M7 19l3.5-3.5M17 20V5m0 0-3.5 3.5M17 5l3.5 3.5"/></symbol>
+    <symbol id="i-rates" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M10 6v12"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 4v16h16M7.5 15l4-5 3 3L20 7"/></symbol>
+    <symbol id="i-mine" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2m0-12.8-2.2 2.2m-8.4 8.4-2.2 2.2"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4L12 4Zm0 6v4.5m0 2.7v.1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="#convert" aria-label="Rate Desk home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#063f52"/><path d="M11 8v15m0 0-4-4m4 4 4-4" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 24V9m0 0-4 4m4-4 4 4" stroke="#ff9d6b" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Rate Desk</span>
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="#convert" data-go="convert"><svg><use href="#i-convert"/></svg><span class="only-narrow">Convert</span><span class="only-wide">Rates and calculator</span></a>
+      <a href="#rates" data-go="rates"><svg><use href="#i-rates"/></svg><span>Rates</span></a>
+      <a href="#history" data-go="history"><svg><use href="#i-history"/></svg><span>History</span></a>
+      <a href="#mine" data-go="mine"><svg><use href="#i-mine"/></svg><span>My rates</span></a>
+    </nav>
+    <button class="icon-btn" id="open-settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <!-- Desk: rate board and calculator -->
+  <div class="desk wrap" id="desk">
+    <section class="source" aria-label="Which rates to use">
+      <div class="seg" role="radiogroup" aria-label="Rate source" id="source">
+        <button role="radio" data-source="bnm">Bank Negara</button>
+        <button role="radio" data-source="mine">My rates</button>
+      </div>
+      <label class="field-inline" id="session-wrap"><span>Release</span>
+        <select id="session"></select></label>
+      <p class="status" id="status" role="status"></p>
+    </section>
+
+    <section class="board" id="board" aria-labelledby="board-h">
+      <div class="board-head">
+        <h1 id="board-h">Exchange rates</h1>
+        <label class="amt"><span>Amount</span><input id="board-amt" inputmode="decimal" autocomplete="off" placeholder="Per unit"></label>
+        <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Find a currency" aria-label="Find a currency" autocomplete="off"></label>
+      </div>
+      <table>
+        <thead><tr>
+          <th scope="col">Currency</th>
+          <th scope="col" class="n"><b class="c-buy">Buying</b><small>customer sells</small></th>
+          <th scope="col" class="n"><b>Middle</b><small>RM</small></th>
+          <th scope="col" class="n"><b class="c-sell">Selling</b><small>customer buys</small></th>
+          <th scope="col" class="n chg"><b>Change</b><small id="chg-label">from last day</small></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <button class="more" id="more" type="button"></button>
+      <p class="note" id="board-note"></p>
+    </section>
+
+    <section class="calc" id="calc" aria-label="Deal calculator">
+      <div class="calc-panel">
+        <div class="seg seg-dark" role="radiogroup" aria-label="Type of deal" id="kind">
+          <button role="radio" data-kind="sell">Customer sells</button>
+          <button role="radio" data-kind="buy">Customer buys</button>
+          <button role="radio" data-kind="cross">Two foreign</button>
+        </div>
+
+        <div class="boxes">
+          <div class="box">
+            <label for="give">Customer gives</label>
+            <div class="box-row">
+              <span class="cur"><img id="give-flag" alt=""><b id="give-code"></b><svg><use href="#i-down"/></svg><select id="from" aria-label="Currency the customer gives"></select></span>
+              <input id="give" inputmode="decimal" autocomplete="off" enterkeyhint="done">
+            </div>
+          </div>
+          <button class="swap" id="swap" type="button" aria-label="Swap currencies"><svg><use href="#i-convert"/></svg></button>
+          <div class="box">
+            <label for="get">Customer gets</label>
+            <div class="box-row">
+              <span class="cur"><img id="get-flag" alt=""><b id="get-code"></b><svg><use href="#i-down"/></svg><select id="to" aria-label="Currency the customer gets"></select></span>
+              <input id="get" inputmode="decimal" autocomplete="off" enterkeyhint="done">
+            </div>
+          </div>
+        </div>
+        <div class="chips" id="chips" role="group" aria-label="Quick amounts"></div>
+      </div>
+
+      <div class="calc-body">
+        <dl class="lines" id="lines"></dl>
+        <p class="alert" id="calc-alert" hidden></p>
+
+        <details class="opts" id="opts">
+          <summary>Special rate, fee and rounding <svg><use href="#i-down"/></svg></summary>
+          <div class="opt-grid">
+            <label id="sp-buy-wrap"><span id="sp-buy-label">Special buying rate</span><input id="sp-buy" inputmode="decimal" autocomplete="off"></label>
+            <label id="sp-sell-wrap"><span id="sp-sell-label">Special selling rate</span><input id="sp-sell" inputmode="decimal" autocomplete="off"></label>
+            <label><span>Fee (RM)</span><input id="fee" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+            <label class="check"><input type="checkbox" id="cash"><span>Cash: round ringgit to 5 sen</span></label>
+            <label class="check"><input type="checkbox" id="middle"><span>Use the middle rate</span></label>
+          </div>
+        </details>
+
+        <div class="actions">
+          <button class="btn primary" id="copy" type="button">Copy quote</button>
+          <button class="btn" id="share" type="button">Share</button>
+          <button class="btn" id="print" type="button">Print</button>
+          <button class="btn" id="save" type="button">Save</button>
+        </div>
+
+        <details class="opts" id="ladder-wrap">
+          <summary><span id="ladder-title">Quick table</span> <svg><use href="#i-down"/></svg></summary>
+          <table class="ladder"><thead id="ladder-head"></thead><tbody id="ladder"></tbody></table>
+        </details>
+
+        <div id="quotes-wrap" hidden>
+          <div class="sub-head"><h2>Saved quotes</h2><button class="link" id="quotes-clear" type="button">Clear all</button></div>
+          <ul class="quotes" id="quotes"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- History -->
+  <section class="page wrap" id="view-history" aria-labelledby="his-h">
+    <div class="page-head">
+      <div><h1 id="his-h">Rate history</h1><p class="lede">Bank Negara noon rates for every working day.</p></div>
+      <div class="controls">
+        <label class="pick"><img id="h-flag" alt=""><select id="h-code" aria-label="Currency"></select></label>
+        <div class="seg" role="radiogroup" aria-label="Rate" id="h-side"><button role="radio" data-v="0">Buying</button><button role="radio" data-v="1">Middle</button><button role="radio" data-v="2">Selling</button></div>
+        <div class="seg" role="radiogroup" aria-label="Period" id="h-range"><button role="radio" data-v="1">1M</button><button role="radio" data-v="3">3M</button><button role="radio" data-v="6">6M</button><button role="radio" data-v="12">1Y</button></div>
+      </div>
+    </div>
+    <div class="stats" id="h-stats"></div>
+    <figure class="chart"><div id="chart" tabindex="0" role="img"></div><div class="tip" id="tip" hidden></div></figure>
+    <div class="two">
+      <section aria-labelledby="day-h">
+        <div class="sub-head"><h2 id="day-h">Rate on a past date</h2></div>
+        <div class="day-form">
+          <label><span>Date</span><input type="date" id="day"></label>
+          <label><span id="day-amt-label">Amount</span><input id="day-amt" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <div id="day-out" aria-live="polite"></div>
+      </section>
+      <section aria-labelledby="tab-h">
+        <div class="sub-head"><h2 id="tab-h">Daily rates</h2><button class="link" id="csv" type="button">Download CSV</button></div>
+        <div class="scroll"><table class="plain"><thead><tr><th scope="col">Date</th><th scope="col" class="n">Buying</th><th scope="col" class="n">Middle</th><th scope="col" class="n">Selling</th></tr></thead><tbody id="h-rows"></tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- My rates -->
+  <section class="page wrap" id="view-mine" aria-labelledby="mine-h">
+    <div class="page-head">
+      <div><h1 id="mine-h">My rates</h1><p class="lede">Follow Bank Negara with your own margin, or fix a rate by hand. Kept on this device only.</p></div>
+      <div class="controls">
+        <button class="btn primary" id="paste-open" type="button">Paste a rate sheet</button>
+        <button class="btn" id="backup" type="button">Back up</button>
+        <button class="btn" id="restore" type="button">Restore</button>
+        <input type="file" id="restore-file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <div class="sets"><label class="field-inline"><span>Rate type</span><select id="set"></select></label><button class="link" id="set-add" type="button">Add</button><button class="link" id="set-remove" type="button">Delete</button></div>
+    <div class="bulk">
+      <span>Set every currency to</span>
+      <button class="link" data-bulk="auto" type="button">Follow Bank Negara</button>
+      <button class="link" data-bulk="fixed" type="button">Fixed at today's numbers</button>
+      <button class="link" data-bulk="reset" type="button">Starting margins</button>
+    </div>
+    <div class="mine-list" id="mine-rows"></div>
+    <div class="add-cur"><label><span>Add a currency</span><select id="add-cur"></select></label></div>
+    <details class="opts log" id="log-wrap"><summary>Recent changes <svg><use href="#i-down"/></svg></summary><div class="scroll"><table class="plain"><thead><tr><th scope="col">When</th><th scope="col">Rate</th><th scope="col" class="n">Before</th><th scope="col" class="n">After</th></tr></thead><tbody id="log"></tbody></table></div></details>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Source: Bank Negara Malaysia open data, for reference. Market guide: Coinbase. The rate your bank books is the one that counts.</p>
+  <p class="keys">Keys: <kbd>/</kbd> find <kbd>A</kbd> amount <kbd>S</kbd> swap</p>
+</footer>
+
+<dialog id="paste-dlg" aria-labelledby="paste-h">
+  <form method="dialog">
+    <div class="dlg-head"><h2 id="paste-h">Paste a rate sheet</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <p>One currency per line: code, then buying, middle, selling. Copying rows from Excel works too.</p>
+    <textarea id="paste-text" rows="8" spellcheck="false" placeholder="USD 4.1000 4.1500 4.2000&#10;CNY 61.25 62.25 63.25"></textarea>
+    <div id="paste-out" aria-live="polite"></div>
+    <div class="actions"><button class="btn primary" id="paste-apply" value="apply" disabled>Use these rates</button><button class="btn" value="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="set-h">
+  <form method="dialog">
+    <div class="dlg-head"><h2 id="set-h">Settings</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <label class="stack-field"><span>Appearance</span><select id="theme"><option value="">Same as this device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <label class="stack-field"><span>Name on printed quotes (optional)</span><input id="slip-name" maxlength="60" autocomplete="off" placeholder="Branch or counter name"></label>
+    <label class="stack-field"><span>Quotes are valid for</span><select id="valid"><option value="0">Do not say</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="day">Today only</option></select></label>
+    <label class="check"><input type="checkbox" id="hide-margin"><span>Hide our margin, for when the customer can see the screen</span></label>
+    <label class="check"><input type="checkbox" id="show-market"><span>Show the live market guide between Bank Negara releases</span></label>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<article class="slip" id="slip" aria-hidden="true"></article>
+<noscript><p style="padding:24px">Rate Desk needs JavaScript to be turned on.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

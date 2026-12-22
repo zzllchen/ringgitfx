@@ -1,0 +1,53 @@
+name: Publish and refresh rates
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7,22,37,52 1-15 * * 1-5'   # every 15 minutes, 9 am to midnight Malaysia time, Monday to Friday
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    env:
+      SITE: https://zzllchen.github.io/rate-desk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Start from the rates already online
+        run: |
+          for f in latest history; do
+            if curl -sfL -m 30 -o "/tmp/$f.json" "$SITE/data/$f.json?t=$GITHUB_RUN_ID" && node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "/tmp/$f.json"; then cp "/tmp/$f.json" "data/$f.json"; fi
+          done
+          cat data/*.json | sha256sum > /tmp/before
+      - name: Ask Bank Negara for new rates
+        continue-on-error: true
+        run: node tools/bnm.mjs
+      - name: Test the maths
+        run: node --test test/calc.test.mjs
+      - name: Anything new?
+        id: new
+        run: |
+          cat data/*.json | sha256sum > /tmp/after
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || ! cmp -s /tmp/before /tmp/after; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Gather the public files
+        if: steps.new.outputs.yes
+        run: mkdir _site && cp -r index.html app.js calc.js styles.css sw.js manifest.webmanifest assets data _site/
+      - if: steps.new.outputs.yes
+        uses: actions/upload-pages-artifact@v5
+      - if: steps.new.outputs.yes
+        id: deploy
+        uses: actions/deploy-pages@v5
+      - name: Keep the schedule alive   # GitHub stops schedules after 60 quiet days
+        if: steps.new.outputs.yes
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/rates.yml/enable"
