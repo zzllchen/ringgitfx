@@ -1,4 +1,4 @@
-import { round, decimalsOf, isRate, parseAmount, newest, fromBnm, sideFor, convert, stepOf, looksWrong, liveRate, liveDecimals } from './calc.js';
+import { round, decimalsOf, isRate, parseAmount, newest, fromBnm, pairOf, crossBank, crossLive, convert, stepOf, looksWrong, liveRate, liveDecimals } from './calc.js';
 import { WORDS, LOCALE } from './lang.js';
 
 const $ = id => document.getElementById(id);
@@ -17,7 +17,8 @@ const lang = () => window.prefs.get('lang'), t = key => WORDS[lang()][key], name
 
 const START = 'ringgitfx-start', start = { code: 'USD', amount: 100000 }; // what the app opens on, chosen in Settings
 try { const s = JSON.parse(localStorage.getItem(START)); if (CODES.includes(s?.code)) start.code = s.code; if (s?.amount > 0) start.amount = s.amount; } catch { /* the usual start */ }
-const deal = { ...start, givesRinggit: true, special: null };
+const opening = () => ({ give: 'MYR', get: start.code, amount: start.amount, special: null });
+const deal = opening();
 let sessions = null, offline = false;
 let quotes = null; // live market rates: { rates per US dollar, at }
 const PICK = 'ringgitfx-base';
@@ -27,14 +28,20 @@ const isLive = () => wantLive && quotes != null && Date.now() - quotes.at < 120e
 const RINGGIT = { unit: 1, buy: 1, mid: 1, sell: 1 };
 const bnmOf = code => (code === 'MYR' ? RINGGIT : fromBnm(newest(sessions)?.rates[code], PER[code]));
 const liveOf = code => { if (code === 'MYR') return 1; const b = bnmOf(code); return liveRate(quotes?.rates, code, b?.unit ?? PER[code], b?.mid); };
+/** How the deal is quoted: `unit` of `one` costs so much of `other`. */
+const quote = () => { const p = pairOf(deal.give, deal.get), ringgit = p.other === 'MYR'; return { ...p, ringgit, unit: ringgit ? bnmOf(p.one)?.unit ?? PER[p.one] ?? 1 : 1 }; };
 /** The rate the deal starts from: the live middle rate, or Bank Negara buying or selling. */
-const baseRate = () => (isLive() ? liveOf(deal.code) : bnmOf(deal.code)?.[sideFor(deal.givesRinggit)]);
+function baseRate() {
+  const { one, other, divide, ringgit } = quote();
+  if (isLive()) return ringgit ? liveOf(one) : liveOf(one) && liveOf(other) ? crossLive(quotes.rates, one, other) : null;
+  return ringgit ? bnmOf(one)?.[divide ? 'sell' : 'buy'] : crossBank(bnmOf(one), bnmOf(other), divide);
+}
 
 /* ---------- Showing ---------- */
 const fmt = (n, d = 2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtRate = (n, live = isLive()) => n.toLocaleString('en-US', { minimumFractionDigits: live ? liveDecimals(n) : 4, maximumFractionDigits: 6, useGrouping: false });
 const flag = code => `assets/flags/${CURRENCIES[code][0]}.svg`;
-const setSize = (el, text) => { el.classList.toggle('long', text.length > 11); el.classList.toggle('xlong', text.length > 15); };
+const setSize = (el, text) => { for (const [name, over] of [['long', 10], ['xlong', 13], ['huge', 17]]) el.classList.toggle(name, text.length > over); };
 
 /**
  * Shows a figure and, when it moved, flashes it green or red: half a second of colour, then a one second fade.
@@ -63,23 +70,20 @@ function stamp(rates) {
 }
 
 function draw() {
-  const { code, givesRinggit, amount, special } = deal, live = isLive();
-  const unit = bnmOf(code)?.unit ?? PER[code] ?? 1, side = sideFor(givesRinggit), base = baseRate(), rate = special ?? base;
-  const gets = givesRinggit ? code : 'MYR', key = [live, code, givesRinggit, amount, special].join();
-  for (const [box, c] of [['give', givesRinggit ? 'MYR' : code], ['get', gets]]) {
-    $(`${box}-flag`).src = flag(c); $(`${box}-code`).textContent = c;
-    $(`${box}-cur`).classList.toggle('fixed', c === 'MYR'); $(`${box}-pick`).disabled = c === 'MYR'; $(`${box}-pick`).value = code;
-  }
-  const work = r => convert({ amount: amount ?? 0, code, unit, rate: r, givesRinggit });
+  const { give, get: gets, amount, special } = deal, { one, other, divide, ringgit, unit } = quote(), live = isLive();
+  const base = baseRate(), rate = special ?? base, key = [live, give, gets, amount, special].join(), rateText = n => fmtRate(n, live || !ringgit);
+  fillPicks();
+  for (const [box, c] of [['give', give], ['get', gets]]) { $(`${box}-flag`).src = flag(c); $(`${box}-code`).textContent = $(`${box}-pick`).value = c; }
+  const work = r => convert({ amount: amount ?? 0, gets, unit, rate: r, divide });
   const now = work(rate), plain = work(base), money = n => `${fmt(n, decimalsOf(gets))} ${gets}`;
   show($('get'), key, now, now == null ? '–' : fmt(now, decimalsOf(gets)));
   setSize($('get'), $('get').textContent); setSize($('amount'), $('amount').value);
 
   const name = live ? t('liveMarket') : bankNegara();
   $('rate-name').textContent = t(special ? 'special' : 'rate');
-  $('rate-per').textContent = `${special ? '' : t(live ? 'middle' : side === 'sell' ? 'selling' : 'buying') + t('comma')}${unit} ${code}`;
-  if (document.activeElement !== $('rate')) show($('rate'), key, rate, rate ? fmtRate(rate) : '');
-  $('rate').placeholder = base ? fmtRate(base) : '';
+  $('rate-per').textContent = ringgit ? `${special ? '' : t(live ? 'middle' : divide ? 'selling' : 'buying') + t('comma')}${unit} ${one}` : special ? `${one}/${other}` : `1 ${one} ${t('in')} ${other}`; // the short form leaves room for Reset
+  if (document.activeElement !== $('rate')) show($('rate'), key, rate, rate ? rateText(rate) : '');
+  $('rate').placeholder = base ? rateText(base) : '';
   const wrong = Boolean(special && base && looksWrong(special, base));
   $('step').classList.toggle('wrong', wrong); $('rate').setAttribute('aria-invalid', wrong);
   for (const b of ['less', 'more']) $(b).disabled = !rate;
@@ -89,25 +93,33 @@ function draw() {
   if (base) {
     const extra = round(now - plain, decimalsOf(gets));
     $('base-name').textContent = name;
-    show($('bank-rate'), key, base, fmtRate(base)); show($('bank-get'), key, plain, money(plain));
+    show($('bank-rate'), key, base, rateText(base)); show($('bank-get'), key, plain, money(plain));
     $('gain').className = wrong || extra < 0 ? 'bad' : extra > 0 ? 'good' : '';
     $('gain-name').textContent = t(wrong ? 'check' : extra < 0 ? 'less' : extra > 0 ? 'more' : 'difference');
     show($('gain-get'), key, extra, `${extra > 0 ? '+' : extra < 0 ? '−' : ''}${money(Math.abs(extra))}`);
   }
-  $('start-flag').src = flag(start.code); $('start-code').textContent = $('start-pick').value = start.code; $('step-code').textContent = code;
-  const places = Math.max(4, Math.round(-Math.log10(stepOf(base ?? 1, 'small'))));
+  $('start-flag').src = flag(start.code); $('start-code').textContent = $('start-pick').value = start.code; $('step-code').textContent = ringgit ? one : `${one}/${other}`;
+  const places = Math.max(liveDecimals(base ?? 1), Math.round(-Math.log10(stepOf(base ?? 1, 'small'))));
   document.querySelectorAll('[data-pref=step]').forEach(b => { b.textContent = fmt(stepOf(base ?? 1, b.value), places); });
   document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
   document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; else b.textContent = bankNegara(); });
 }
 
-/* The Rates tab: twelve currencies, and any others added on this device. */
+/* The Rates tab and the currency lists: twelve currencies, and any others added on this device. */
 const ADDED = 'ringgitfx-added';
 let added = [];
 try { added = JSON.parse(localStorage.getItem(ADDED)).filter((c, i, all) => OTHERS.includes(c) && all.indexOf(c) === i); } catch { /* none yet */ }
 function setAdded(list) {
   added = list; try { localStorage.setItem(ADDED, JSON.stringify(added)); } catch { /* private mode */ }
-  drawRates();
+  drawAll();
+}
+let picks = '';
+/** Fills the lists on Convert and Settings, in the same order as the Rates tab. Only when they change, so an open list is left alone. */
+function fillPicks() {
+  const codes = [...new Set([...LISTED, ...added, deal.give, deal.get, start.code])], now = [lang(), ...codes].join();
+  if (picks === now) return;
+  picks = now;
+  for (const id of ['give-pick', 'get-pick', 'start-pick']) $(id).innerHTML = codes.filter(c => id !== 'start-pick' || c !== 'MYR').map(c => `<option value="${c}">${c} – ${nameOf(c)}</option>`).join('');
 }
 function drawRates() {
   const live = isLive(), codes = [...LISTED, ...added], layout = [live, isSmall(), lang(), ...codes].join();
@@ -150,10 +162,29 @@ const press = way => {
   setSpecial(round(now + way * stepOf(base ?? now, window.prefs.get('step')), 6)); $('rate').blur(); draw();
 };
 const on = (id, type, fn) => $(id).addEventListener(type, fn);
+/**
+ * A tapped figure is not highlighted: it turns grey with the cursor at its end. The first key then starts a new figure,
+ * while backspace, an arrow key or a second tap changes the one that is there.
+ */
+function editable(id) {
+  const el = $(id); let old = null, again = false;
+  const fresh = yes => { old = yes ? el.value : null; el.classList.toggle('fresh', yes); };
+  const toEnd = () => { if (el.selectionStart === el.selectionEnd) el.setSelectionRange(el.value.length, el.value.length); };
+  on(id, 'focus', () => { fresh(el.value !== ''); el.setSelectionRange(el.value.length, el.value.length); setTimeout(() => { if (old) toEnd(); }, 60); }); // a phone may move the cursor to the finger just after
+  on(id, 'pointerdown', () => { again = document.activeElement === el; });
+  on(id, 'click', () => { if (again) fresh(false); else toEnd(); });
+  on(id, 'input', () => {
+    const at = el.selectionStart, from = at - (el.value.length - (old ?? '').length);
+    if (old && from >= 0 && from < at && el.value.slice(0, from) + el.value.slice(at) === old) { el.value = el.value.slice(from, at); toEnd(); } // keep only what was typed
+    fresh(false);
+  });
+  on(id, 'keydown', e => { if (e.key === 'Enter') el.blur(); else if (/^(Arrow|Home|End)/.test(e.key)) fresh(false); });
+  on(id, 'blur', () => fresh(false));
+}
+for (const id of ['amount', 'rate', 'start-amount']) editable(id); // before the listeners below, which read the figure
 on('amount', 'input', e => { tidyAmount(e.target); deal.amount = parseAmount(e.target.value); draw(); });
 on('rate', 'input', e => { e.target.value = e.target.value.replace(/[^\d.]/g, ''); setSpecial(parseAmount(e.target.value)); draw(); });
 on('rate', 'blur', draw);
-for (const id of ['amount', 'rate']) { on(id, 'focus', e => e.target.select()); on(id, 'keydown', e => { if (e.key === 'Enter') e.target.blur(); }); }
 on('less', 'click', () => press(-1));
 on('more', 'click', () => press(1));
 on('reset', 'click', () => { deal.special = null; draw(); });
@@ -164,9 +195,12 @@ document.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click'
 $('others').innerHTML = OTHERS.map(c => `<button type="button" data-code="${c}"><img src="${flag(c)}" alt="" width="22" height="16">${c}</button>`).join('');
 on('others', 'click', e => { const c = e.target.closest('button')?.dataset.code; if (c) setAdded(added.includes(c) ? added.filter(x => x !== c) : [...added, c]); });
 on('add', 'click', () => { const open = $('others').hidden; $('others').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('others').scrollIntoView({ block: 'nearest' }); });
-on('swap', 'click', () => { deal.givesRinggit = !deal.givesRinggit; deal.special = null; draw(); });
-for (const id of ['give-pick', 'get-pick']) {
-  on(id, 'change', e => { deal.code = e.target.value; deal.special = null; e.target.blur(); draw(); });
+on('swap', 'click', () => { [deal.give, deal.get] = [deal.get, deal.give]; deal.special = null; draw(); });
+for (const [side, across] of [['give', 'get'], ['get', 'give']]) {
+  on(`${side}-pick`, 'change', e => {
+    if (e.target.value === deal[across]) deal[across] = deal[side]; // picking the other side's currency turns the deal around
+    deal[side] = e.target.value; deal.special = null; e.target.blur(); draw();
+  });
 }
 function go() {
   const view = ['rates', 'settings'].find(v => location.hash === `#${v}`) ?? 'convert';
@@ -182,7 +216,6 @@ const fixed = [...document.querySelectorAll('[data-t], [data-a]')].map(el => ({ 
 function putWords() {
   document.documentElement.lang = { en: 'en', ms: 'ms', zh: 'zh-Hans' }[lang()]; document.title = `RinggitFX – ${t('tagline')}`;
   for (const { el, key, aria, english } of fixed) { const text = (lang() === 'en' ? english : t(key) ?? english).replace('{bank}', bankNegara()); if (aria) el.setAttribute('aria-label', text); else el.textContent = text; }
-  for (const id of ['give-pick', 'get-pick', 'start-pick']) $(id).innerHTML = CODES.map(c => `<option value="${c}">${c} – ${nameOf(c)}</option>`).join('');
   for (const b of $('others').children) b.setAttribute('aria-label', nameOf(b.dataset.code));
   prefs.forEach(b => b.setAttribute('aria-pressed', b.value === window.prefs.get(b.dataset.pref)));
   document.documentElement.classList.remove('wait');
@@ -193,13 +226,11 @@ prefs.forEach(b => b.addEventListener('click', () => { window.prefs.set(b.datase
 /** Remembers what the app opens on, and shows it on Convert at once. */
 function setStart(change) {
   Object.assign(start, change); try { localStorage.setItem(START, JSON.stringify(start)); } catch { /* private mode */ }
-  Object.assign(deal, start, { givesRinggit: true, special: null }); putAmounts(); draw();
+  Object.assign(deal, opening()); putAmounts(); draw();
 }
 const putAmounts = () => { for (const [id, n] of [['amount', deal.amount], ['start-amount', start.amount]]) if (document.activeElement !== $(id)) $(id).value = n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
 on('start-pick', 'change', e => { setStart({ code: e.target.value }); e.target.blur(); });
 on('start-amount', 'input', e => { tidyAmount(e.target); const n = parseAmount(e.target.value); if (n) setStart({ amount: n }); });
-on('start-amount', 'focus', e => e.target.select());
-on('start-amount', 'keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 on('start-amount', 'blur', e => { if (parseAmount(e.target.value)) putAmounts(); else setStart({ amount: 100000 }); }); // left empty: the usual start
 putAmounts();
 
@@ -263,7 +294,7 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = 'e4465480a9'; // filled in by tools/version.mjs when publishing
+const VERSION = '97d506b036'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
 /** Loads the page again and carries the current deal over. */
 function again() { try { sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value })); } catch { /* private mode */ } location.reload(); }
@@ -282,8 +313,9 @@ async function update(reopened = false) {
 }
 try { // the deal from before an update
   const d = JSON.parse(sessionStorage.getItem(DEAL)); sessionStorage.removeItem(DEAL);
-  if (d && CODES.includes(d.code)) {
-    Object.assign(deal, { code: d.code, givesRinggit: d.givesRinggit !== false, amount: d.amount >= 0 ? d.amount : null, special: isRate(d.special) ? d.special : null });
+  const [give, get] = d?.code ? (d.givesRinggit === false ? [d.code, 'MYR'] : ['MYR', d.code]) : [d?.give, d?.get]; // `code`: saved by a version from before 23 December
+  if (ALL.includes(give) && ALL.includes(get) && give !== get) {
+    Object.assign(deal, { give, get, amount: d.amount >= 0 ? d.amount : null, special: isRate(d.special) ? d.special : null });
     $('amount').value = d.typed ?? (d.amount == null ? '' : d.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })); tidyAmount($('amount'));
   }
 } catch { /* start fresh */ }
@@ -299,3 +331,4 @@ addEventListener('online', wake);
 let wasSmall = isSmall();
 addEventListener('resize', () => { if (isSmall() !== wasSmall) { wasSmall = isSmall(); putWords(); drawAll(); } }); // turned sideways, unfolded or resized
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+window.started = true; // theme.js loads the page again if this is never reached

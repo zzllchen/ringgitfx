@@ -5,7 +5,7 @@ import * as c from '../public/calc.js';
 import { tidy } from '../bnm.js';
 
 // Made-up rates with easy numbers.
-const go = (amount, code, unit, rate, givesRinggit) => c.convert({ amount, code, unit, rate, givesRinggit });
+const go = (amount, code, unit, rate, givesRinggit) => c.convert({ amount, gets: givesRinggit ? code : 'MYR', unit, rate, divide: givesRinggit });
 
 test('customer gives ringgit', () => {
   assert.equal(go(100000, 'USD', 1, 4.2, true), 23809.52);
@@ -26,8 +26,18 @@ test('nothing to work out', () => {
   assert.equal(go(100, 'USD', undefined, 4.2, true), null);
   assert.equal(go(0, 'USD', 1, 4.2, true), 0);
 });
-test('Selling when the customer gives ringgit, Buying when they give foreign', () => {
-  assert.deepEqual([c.sideFor(true), c.sideFor(false)], ['sell', 'buy']);
+test('pairs are quoted the way the market does it, either way round', () => {
+  const name = (a, b) => { const p = c.pairOf(a, b); return `${p.one}/${p.other}${p.divide ? ' divide' : ''}`; };
+  assert.deepEqual([name('MYR', 'USD'), name('USD', 'MYR'), name('SGD', 'USD'), name('USD', 'SGD'), name('EUR', 'USD'), name('JPY', 'AUD')], ['USD/MYR divide', 'USD/MYR', 'USD/SGD divide', 'USD/SGD', 'EUR/USD', 'AUD/JPY divide']);
+});
+test('two foreign currencies go through ringgit: buying for one, selling for the other', () => {
+  const usd = { unit: 1, buy: 4.1, mid: 4.15, sell: 4.2 }, sgd = { unit: 1, buy: 3, mid: 3.1, sell: 3.2 }, jpy = { unit: 100, buy: 2.5, mid: 2.6, sell: 2.7 };
+  assert.equal(c.crossBank(usd, sgd, true), 1.4); // gives SGD, gets USD: 4.2 / 3
+  assert.equal(c.crossBank(usd, sgd, false), 1.2813); // gives USD, gets SGD: 4.1 / 3.2
+  assert.equal(c.crossBank(usd, jpy, false), 151.8519);
+  assert.equal(c.crossBank(usd, null, false), null);
+  assert.equal(c.convert({ amount: 1400, gets: 'USD', unit: 1, rate: 1.4, divide: true }), 1000);
+  assert.equal(c.convert({ amount: 100, gets: 'JPY', unit: 1, rate: 151.8519, divide: false }), 15185);
 });
 test('rounding has no binary noise', () => {
   assert.deepEqual([c.round(1.005), c.round(8.345), c.round(1.255), c.round(-1.005)], [1.01, 8.35, 1.26, -1.01]);
@@ -57,6 +67,8 @@ test('Bank Negara answers are tidied', () => {
 test('live rates cross through the dollar', () => {
   const d = { USD: '1', MYR: '4.2', EUR: '0.8', JPY: '160', IDR: '16800' };
   assert.deepEqual([c.liveRate(d, 'USD'), c.liveRate(d, 'EUR'), c.liveRate(d, 'JPY', 100), c.liveRate(d, 'IDR', 100)], [4.2, 5.25, 2.625, 0.025]);
+  assert.deepEqual([c.crossLive(d, 'EUR', 'USD'), c.crossLive(d, 'USD', 'JPY'), c.crossLive(d, 'EUR', 'IDR'), c.crossLive(d, 'GBP', 'USD')], [1.25, 160, 21000, null]);
+  assert.deepEqual([0.0227, 0.66, 4.1755, 161.43, 1839.2, 18392].map(c.liveDecimals), [6, 4, 4, 4, 3, 2]);
   assert.deepEqual([c.liveRate(d, 'GBP'), c.liveRate(null, 'USD'), c.liveRate(d, 'USD', 1, 4.7), c.liveRate(d, 'USD', 1, 4.3)], [null, null, null, 4.2]);
 });
 test('every saved Bank Negara row is in order', async () => {

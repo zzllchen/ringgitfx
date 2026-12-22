@@ -22,6 +22,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body,h1,p,dl,dd{margin:0}
 html{scrollbar-gutter:stable both-edges} /* nothing shifts sideways when a page grows long enough to scroll */
+@media(hover:none) and (pointer:coarse){html{scrollbar-width:none}html::-webkit-scrollbar{display:none}} /* phones and tablets: no bar at the side while scrolling */
 body{display:flex;flex-direction:column;min-height:calc(100*var(--vh));zoom:var(--zoom);background:var(--bg);color:var(--ink);font:16px/1.5 "Plex",system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;padding-bottom:env(safe-area-inset-bottom)}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
@@ -74,9 +75,12 @@ body:not([data-view=convert]) #view-convert,body:not([data-view=rates]) #view-ra
 .cur select{position:absolute;top:0;left:0;height:100%;width:100%;opacity:0;cursor:pointer;font-size:16px}
 .cur select option{color:var(--ink);background:var(--bg)}
 .cur:has(select:focus-visible){outline:2px solid currentColor;outline-offset:4px}
-.cur.fixed svg,.cur.fixed select{display:none}
 #amount,#get{flex:1;width:100%;border:0;background:none;outline:0;padding:0;text-align:right;font-size:34px;line-height:var(--line-h);font-weight:600;letter-spacing:-.01em;white-space:nowrap}
-#amount.long,#get.long{font-size:27px}#amount.xlong,#get.xlong{font-size:21px}
+#amount.long,#get.long{font-size:27px}#amount.xlong,#get.xlong{font-size:21px}#amount.huge,#get.huge{font-size:17px}
+/* A figure being replaced: grey until the first key, never highlighted by the page */
+#amount,#rate,#start-amount{caret-color:var(--brand)}
+#amount.fresh,#rate.fresh,#start-amount.fresh{color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){#amount,#rate,#start-amount{transition:color .18s}.box,#step{transition:border-color .18s,box-shadow .18s}}
 .result{background:var(--panel);border-color:var(--panel);color:#fff}
 .result label{color:rgb(255 255 255/.8)}
 .result{--up:#93f0c1;--down:#ffb9b1;--up-soft:transparent;--down-soft:transparent}
@@ -84,7 +88,7 @@ body:not([data-view=convert]) #view-convert,body:not([data-view=rates]) #view-ra
 
 .rate{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:var(--gap)}
 .rate label{display:block;font-weight:600}
-.per{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--mute)}
+.per{white-space:nowrap;display:flex;align-items:center;gap:12px;font-size:15px;color:var(--mute)}
 #reset{border:0;background:none;padding:12px;margin:-12px;line-height:20px;color:var(--brand);font-weight:500}
 #step{display:flex;border:1px solid var(--edge);border-radius:12px;overflow:hidden;flex:none}
 #step:focus-within{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
@@ -164,7 +168,7 @@ summary svg{transition:transform .15s}details[open] summary svg{transform:rotate
   :root{--top:20px}
   header{gap:8px}nav{gap:10px}
   .box{padding-inline:16px}
-  #amount,#get{font-size:30px}#amount.long,#get.long{font-size:24px}#amount.xlong,#get.xlong{font-size:18px}
+  #amount,#get{font-size:30px}#amount.long,#get.long{font-size:24px}#amount.xlong,#get.xlong{font-size:18px}#amount.huge,#get.huge{font-size:14px}
   tbody small{display:none}
   td{font-size:15px}thead th{font-size:14px;line-height:1.2;padding-left:8px}thead th:first-child{padding:0}
   thead th:first-child{width:30%}
@@ -177,16 +181,16 @@ summary svg{transition:transform .15s}details[open] summary svg{transform:rotate
 }
 @media(max-width:350px){
   .logo{font-size:17px;gap:8px}.logo img{width:28px;height:28px}nav{gap:4px}nav a{font-size:15px}
-  .row{gap:10px}#amount,#get{font-size:25px}#amount.long,#get.long{font-size:20px}#amount.xlong{font-size:16px}#get.xlong{font-size:14px}
-  .rate{gap:8px}.rate label{font-size:15px}#step button{width:44px}#rate{width:72px;font-size:16px}
-  #compare div{font-size:14px;gap:0 8px}#compare #gain{font-size:15px}
+  .row{gap:10px}#amount,#get{font-size:23px}#amount.long,#get.long{font-size:20px}#amount.xlong{font-size:16px}#get.xlong{font-size:14px}#get.huge{font-size:11px}
+  .rate{gap:8px}.rate label{font-size:15px}.per{font-size:14px;gap:8px}#step button{width:44px}#rate{width:80px;font-size:16px}
+  #compare{padding:8px 12px;gap:2px}#compare div{font-size:14px;gap:0 8px}#compare #gain{font-size:14px}
   td,tbody b,thead th{font-size:13px;line-height:1.2}td span{padding-inline:3px;margin-right:-3px}
 }
 @media(max-width:300px){
   header,main{padding-left:14px;padding-right:14px}
   .logo span{display:none}.seg button{padding:0 8px;font-size:15px}
   .box{padding-inline:12px}.cur{gap:6px}.cur b{font-size:16px}
-  #amount,#get{font-size:20px}#amount.long,#get.long{font-size:16px}#amount.xlong,#get.xlong{font-size:12px;letter-spacing:-.03em}
+  #amount,#get{font-size:20px}#amount.long,#get.long{font-size:16px}#amount.xlong,#get.xlong{font-size:12px;letter-spacing:-.03em}#get.huge{font-size:9px}
   .rate{flex-direction:column;align-items:stretch}#rate{flex:1}
   tbody img{display:none}td{font-size:12px}thead th{padding-left:2px}
 }
@@ -198,15 +202,17 @@ summary svg{transition:transform .15s}details[open] summary svg{transform:rotate
   #view-convert>:not(.boxes){grid-column:2}
   #view-convert .seg{margin-top:0}
   #step button{width:44px}#rate{width:84px}
-  #amount,#get{font-size:27px}#amount.long,#get.long{font-size:21px}#amount.xlong{font-size:16px}#get.xlong{font-size:14px}
+  #amount,#get{font-size:25px}#amount.long,#get.long{font-size:20px}#amount.xlong{font-size:16px}#get.xlong{font-size:14px}#get.huge{font-size:11px}
 }
 /* Phones: the header and the Live market / Bank Negara switch stay put while the rates scroll under them */
 @media(max-width:560px),(orientation:landscape) and (max-height:500px){
   html{overscroll-behavior-y:none}
+  /* Rows fade out at the bottom edge while there is more below. At the end the fade rests under the last line */
+  #view-rates::after,#view-settings::after{content:'';display:block;position:sticky;bottom:0;height:44px;margin-bottom:-20px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
   #view-rates{margin-block:calc(var(--top)*-1) 0}
   .head{display:contents} /* so the switch may stay for the whole list */
   .head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} /* the tab already says Rates */
-  .bar{position:sticky;top:calc(var(--head) + env(safe-area-inset-top));z-index:1;padding:20px 0 12px;background:var(--bg)}
+  .bar{position:sticky;top:calc(var(--head) + env(safe-area-inset-top));z-index:1;padding:20px 0 12px;background:var(--bg);box-shadow:-3px 0 var(--bg),3px 0 var(--bg)}
 }
 @media(orientation:landscape) and (max-height:500px){:root{--head:52px;--top:10px}.bar{padding:10px 0 8px}}
 /* Tablets, laptops and monitors: the twelve rates share the height of the screen */

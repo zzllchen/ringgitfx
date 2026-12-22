@@ -34,13 +34,26 @@ export function fromBnm(row, unit = row?.[0]) {
   return { unit, buy: per(row[1]), mid: per(row[2] ?? (row[1] + row[3]) / 2), sell: per(row[3]) };
 }
 
-/** Customer gives ringgit: the bank sells foreign, so Selling. Customer gives foreign: the bank buys it, so Buying. */
-export const sideFor = givesRinggit => (givesRinggit ? 'sell' : 'buy');
+const FIRST = 'EUR GBP AUD NZD USD CAD CHF SGD BND AED SAR CNY HKD TWD THB EGP PHP INR NPR JPY PKR KRW MMK KHR IDR VND MYR'.split(' ');
+/** How a pair is quoted, the way the market does it: `other` for one `one`. Ringgit for 1 USD, SGD for 1 USD, USD for 1 EUR. */
+export const pairOf = (give, get) => (FIRST.indexOf(give) < FIRST.indexOf(get) ? { one: give, other: get, divide: false } : { one: get, other: give, divide: true });
+
+/** Two foreign currencies at Bank Negara, through ringgit: the bank buys what the customer gives and sells what they get. */
+export function crossBank(one, other, divide) {
+  if (!one || !other) return null;
+  const r = divide ? (one.sell / one.unit) / (other.buy / other.unit) : (one.buy / one.unit) / (other.sell / other.unit);
+  return round(r, liveDecimals(r));
+}
+/** Two foreign currencies at the live middle rate. */
+export function crossLive(perDollar, one, other) {
+  const r = perDollar?.[other] / perDollar?.[one];
+  return isRate(r) ? round(r, liveDecimals(r)) : null;
+}
 
 /** What the customer gets, rounded once at the end. */
-export function convert({ amount, code, unit, rate, givesRinggit }) {
+export function convert({ amount, gets, unit, rate, divide }) {
   if (amount == null || !(amount >= 0) || !isRate(rate) || !isRate(unit)) return null;
-  return givesRinggit ? round(amount * unit / rate, decimalsOf(code)) : round(amount * rate / unit, 2);
+  return round(divide ? amount * unit / rate : amount * rate / unit, decimalsOf(gets));
 }
 
 /** One press of + or -: 4.1850 moves by 0.001, 0.6239 by 0.0001. Small is a tenth of that, big is five times. */
@@ -49,8 +62,8 @@ export const stepOf = (rate, size = 'normal') => round(10 ** (Math.floor(Math.lo
 /** A typed rate more than 5% away from Bank Negara is probably a typing mistake. */
 export const looksWrong = (rate, bank) => Math.abs(rate / bank - 1) > 0.05;
 
-/** Decimals shown for a live rate. Very small ones (rupiah, dong) need more to show any movement. */
-export const liveDecimals = rate => (rate < 0.1 ? 6 : 4);
+/** Decimals shown for a rate. Very small ones (rupiah, dong) need more to show any movement, and thousands need fewer. */
+export const liveDecimals = rate => (rate < 0.1 ? 6 : Math.max(2, Math.min(4, 6 - Math.floor(Math.log10(rate)))));
 
 /** Live ringgit for `unit` of a currency, from rates per US dollar. Rounded to what is shown, so a calculator agrees. */
 export function liveRate(perDollar, code, unit = 1, bankMiddle = null) {

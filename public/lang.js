@@ -3,13 +3,13 @@ export const LOCALE = { en: 'en-GB', ms: 'ms-MY', zh: 'zh-CN' };
 export const WORDS = {
   en: {
     tagline: 'Currency converter', bank: 'Bank Negara', bankShort: 'BNM', live: 'Live', liveMarket: 'Live market', versus: 'vs ', comma: ', ',
-    rate: 'Rate', special: 'Special rate', middle: 'Middle', selling: 'Selling', buying: 'Buying', currency: 'Currency',
+    rate: 'Rate', special: 'Special rate', in: 'in', middle: 'Middle', selling: 'Selling', buying: 'Buying', currency: 'Currency',
     difference: 'Difference', more: 'Customer gets more', less: 'Customer gets less', check: 'Check the rate', offline: 'Offline', noConnection: 'No connection',
     '0900': '9:00 am', '1200': '12:00 noon', '1700': '5:00 pm',
   },
   ms: {
     tagline: 'Penukar mata wang', bank: 'Bank Negara', bankShort: 'BNM', live: 'Semasa', liveMarket: 'Semasa', liveTitle: 'Pasaran semasa', versus: 'vs ', comma: ', ',
-    rate: 'Kadar', special: 'Kadar istimewa', middle: 'Tengah', selling: 'Jual', buying: 'Beli', currency: 'Mata wang',
+    rate: 'Kadar', special: 'Kadar istimewa', in: 'dalam', middle: 'Tengah', selling: 'Jual', buying: 'Beli', currency: 'Mata wang',
     difference: 'Beza', more: 'Pelanggan dapat lebih', less: 'Pelanggan dapat kurang', check: 'Semak kadar ini', offline: 'Luar talian', noConnection: 'Tiada sambungan',
     '0900': '9:00 PG', '1200': '12:00 tgh hari', '1700': '5:00 PTG',
     convert: 'Tukar', rates: 'Kadar', settings: 'Tetapan', gives: 'Pelanggan beri', gets: 'Pelanggan dapat', reset: 'Batal', add: 'Tambah mata wang',
@@ -20,6 +20,7 @@ export const WORDS = {
     note2: 'Harga ini datang daripada Coinbase, laman web besar di Amerika tempat orang berdagang wang digital. Aplikasi ini menyemaknya setiap 10 saat. Pada hujung minggu, ia kebanyakannya berehat.',
     note3: 'Ini harga tengah, antara harga beli dan harga jual, jadi gunakannya sebagai panduan.',
     note4: 'Bank Negara seperti guru besar. Ia mengumumkan kadar rasmi tiga kali setiap hari bekerja: 9 pagi, 12 tengah hari dan 5 petang. Kadang-kadang ia lewat, jadi semak tarikh dan masa pada skrin.',
+    note7: 'Ia hanya memberi harga dalam ringgit. Jadi untuk menukar SGD kepada USD, aplikasi ini menukar SGD kepada ringgit dahulu, kemudian ringgit kepada USD.',
     note5: 'Nombor berkelip hijau apabila naik, dan merah apabila turun. “vs {bank}” menunjukkan sejauh mana harga semasa di atas atau di bawah kadar rasmi.',
     note6: 'Tekan − atau + untuk mengubah kadar bagi pelanggan anda. Kotak di bawahnya menunjukkan sama ada mereka dapat lebih atau kurang.',
     names: { AUD: 'Dolar Australia', CAD: 'Dolar Kanada', CNY: 'Yuan China', EUR: 'Euro', GBP: 'Paun British', HKD: 'Dolar Hong Kong', IDR: 'Rupiah Indonesia', JPY: 'Yen Jepun', MYR: 'Ringgit Malaysia', SGD: 'Dolar Singapura', THB: 'Baht Thai', USD: 'Dolar AS',
@@ -27,7 +28,7 @@ export const WORDS = {
   },
   zh: {
     tagline: '货币换算', bank: '国家银行', bankShort: '国行', live: '实时', liveMarket: '实时市场', liveTitle: '实时市场', versus: '对比', comma: ' ',
-    rate: '汇率', special: '特别汇率', middle: '中间价', selling: '卖出价', buying: '买入价', currency: '货币',
+    rate: '汇率', special: '特别汇率', in: '兑', middle: '中间价', selling: '卖出价', buying: '买入价', currency: '货币',
     difference: '差额', more: '客户多得', less: '客户少得', check: '请检查汇率', offline: '离线', noConnection: '没有网络',
     '0900': '上午9:00', '1200': '中午12:00', '1700': '下午5:00',
     convert: '换算', rates: '汇率', settings: '设置', gives: '客户付出', gets: '客户得到', reset: '重置', add: '添加货币',
@@ -38,6 +39,7 @@ export const WORDS = {
     note2: '价格来自 Coinbase，一个大型美国网站，人们在那里买卖数字货币。本应用每 10 秒查看一次。周末它大多在休息。',
     note3: '这是买入价和卖出价之间的中间价，只供参考。',
     note4: '国家银行就像校长，每个工作日公布三次官方汇率：上午 9 点、中午 12 点和下午 5 点。有时会晚一些，所以请看清屏幕上的日期和时间。',
+    note7: '它只公布令吉的价格。所以要把 SGD 换成 USD，本应用会先把 SGD 换成令吉，再把令吉换成 USD。',
     note5: '数字上涨时闪绿色，下跌时闪红色。“对比{bank}”显示实时价格比官方汇率高多少或低多少。',
     note6: '按 − 或 + 为客户调整汇率。下方的框会显示客户多得还是少得。',
     names: { AUD: '澳元', CAD: '加元', CNY: '人民币', EUR: '欧元', GBP: '英镑', HKD: '港元', IDR: '印尼盾', JPY: '日元', MYR: '令吉', SGD: '新元', THB: '泰铢', USD: '美元',

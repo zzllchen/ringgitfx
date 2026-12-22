@@ -31,4 +31,12 @@
       if (key === 'text') { text.now = v; save('text', v); applyText(); }
     },
   };
+  // For a few seconds after publishing, old and new files can arrive mixed and the app cannot start. Then load it again, three times at most.
+  addEventListener('load', () => {
+    try {
+      const key = 'ringgitfx-tries', tries = +sessionStorage.getItem(key);
+      if (window.started) sessionStorage.removeItem(key);
+      else if (tries < 3) setTimeout(() => { sessionStorage.setItem(key, tries + 1); location.reload(); }, 5000);
+    } catch (e) { /* storage is blocked */ }
+  });
 })();
