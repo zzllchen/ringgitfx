@@ -1,5 +1,5 @@
-// Keeps Rate Desk opening without a connection. Always tries the network first, so updates and new rates show at once.
-const CACHE = 'rate-desk';
+// Keeps Tukar opening without a connection. Always tries the network first, so updates and new rates show at once.
+const CACHE = 'tukar';
 const SHELL = ['./', 'app.js', 'calc.js', 'styles.css', 'manifest.webmanifest', 'data/latest.json', 'data/history.json', 'assets/icon.svg', 'assets/fonts/plex-sans.woff2',
   ...'au ca cn eu gb hk id jp sg th us ae bn ch eg in kh kr mm np nz ph pk sa tw vn my'.split(' ').map(f => `assets/flags/${f}.svg`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));

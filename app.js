@@ -621,12 +621,12 @@ on('paste-apply', 'click', () => {
   for (const i of items) { if (i.unit !== unitOf(i.code)) setUnit(i.code, i.unit); set.rules[i.code] = { mode: 'fixed', unit: i.unit, buy: i.buy, mid: i.mid, sell: i.sell }; mark(set.rules[i.code], i.code); }
   save(); drawMine(); logSince(before); toast(`${items.length} ${items.length === 1 ? 'rate' : 'rates'} set in ${set.name}`);
 });
-on('backup', 'click', () => { download(`rate-desk-backup-${today()}.json`, JSON.stringify({ app: 'rate-desk', version: 1, sets: state.sets, units: state.units, slipName: state.slipName }, null, 1), 'application/json'); toast('Backup file saved'); });
+on('backup', 'click', () => { download(`tukar-backup-${today()}.json`, JSON.stringify({ app: 'rate-desk', version: 1, sets: state.sets, units: state.units, slipName: state.slipName }, null, 1), 'application/json'); toast('Backup file saved'); });
 on('restore', 'click', () => $('restore-file').click());
 on('restore-file', 'change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const j = JSON.parse(await f.text()), sets = j.app === 'rate-desk' && cleanSets(j.sets); if (!sets) throw 0; if (!confirm('Replace the rates on this device with the ones in this file?')) return; state.sets = sets; state.units = cleanUnits(j.units); state.setId = sets[0].id; state.slipName = String(j.slipName ?? '').slice(0, 60); save(); drawMine(); toast('Rates restored'); }
-  catch { toast('That is not a Rate Desk backup file.'); }
+  catch { toast('That is not a Tukar backup file.'); }
 });
 
 on('open-settings', 'click', () => { $('theme').value = state.theme; $('slip-name').value = state.slipName; $('valid').value = state.valid; $('hide-margin').checked = state.hideMargin; $('show-market').checked = state.showMarket; $('settings').showModal(); });

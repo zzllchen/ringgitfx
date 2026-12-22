@@ -1,4 +1,4 @@
-// Runs Rate Desk on this computer: serves the page and keeps the Bank Negara rates fresh.
+// Runs Tukar on this computer: serves the page and keeps the Bank Negara rates fresh.
 //   node server.mjs [--port 8130]
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -31,6 +31,6 @@ http.createServer(async (req, res) => {
     const body = await readFile(path.join(ROOT, url));
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(url)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(body);
   } catch { res.writeHead(404).end('Not found'); }
-}).on('error', e => { console.log(e.code === 'EADDRINUSE' ? `Rate Desk is already running. Open http://localhost:${PORT}` : e.message); process.exit(1); })
-  .listen(PORT, '127.0.0.1', () => { console.log(`Rate Desk is open at http://localhost:${PORT}`); keepFresh(); });
+}).on('error', e => { console.log(e.code === 'EADDRINUSE' ? `Tukar is already running. Open http://localhost:${PORT}` : e.message); process.exit(1); })
+  .listen(PORT, '127.0.0.1', () => { console.log(`Tukar is open at http://localhost:${PORT}`); keepFresh(); });
 setInterval(keepFresh, 5 * 60_000);

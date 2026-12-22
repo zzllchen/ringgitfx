@@ -1,10 +1,12 @@
-# Rate Desk
+# Tukar
+
+*Tukar* is Malay for "exchange".
 
 Ringgit exchange rates and a deal calculator for a bank counter. Works on computer and phone.
 
-**Online:** https://zzllchen.github.io/rate-desk/
+**Online:** https://zzllchen.github.io/tukar/
 
-**On this computer:** double-click `Start Rate Desk.bat`, then use http://localhost:8130. Keep the black window open while you work.
+**On this computer:** double-click `Start Tukar.bat`, then use http://localhost:8130. Keep the black window open while you work.
 
 ## Where the rates come from
 - **Bank Negara Malaysia OpenAPI**, official. Four releases each working day: 9:00 am, 11:30 am (counter rates, seven currencies), noon and 5:00 pm. They often reach the feed one to three hours later.

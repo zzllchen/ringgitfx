@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 10
     outputs: { new: '${{ steps.new.outputs.yes }}' }
     env:
-      SITE: https://zzllchen.github.io/rate-desk
+      SITE: https://zzllchen.github.io/tukar
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

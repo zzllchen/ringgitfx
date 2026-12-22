@@ -9,7 +9,7 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
 const BASE = 'https://api.bnm.gov.my/public';
-const HEADERS = { Accept: 'application/vnd.BNM.API.v1+json', 'User-Agent': 'rate-desk/1.0' };
+const HEADERS = { Accept: 'application/vnd.BNM.API.v1+json', 'User-Agent': 'tukar/1.0' };
 export const SESSIONS = ['0900', '1130', '1200', '1700'];
 const HISTORY_SESSION = '1200';
 const HISTORY_MONTHS = 13;
