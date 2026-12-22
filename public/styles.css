@@ -21,6 +21,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 html,body,h1,p,dl,dd{margin:0}
+html{scrollbar-gutter:stable both-edges} /* nothing shifts sideways when a page grows long enough to scroll */
 body{display:flex;flex-direction:column;min-height:calc(100*var(--vh));zoom:var(--zoom);background:var(--bg);color:var(--ink);font:16px/1.5 "Plex",system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;padding-bottom:env(safe-area-inset-bottom)}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
@@ -134,7 +135,6 @@ td span{display:inline-block;padding:2px 6px;margin-right:-6px}
 .up{color:var(--good)}.down{color:var(--bad)}
 
 /* Settings */
-:root[data-text=large]{--text:1.12}:root[data-text=largest]{--text:1.25}
 .wait [data-t],.wait [data-base]{visibility:hidden}
 :lang(zh){font-family:"Plex","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif}
 .set+.set{border-top:1px solid var(--line)}
@@ -144,7 +144,13 @@ td span{display:inline-block;padding:2px 6px;margin-right:-6px}
 h2,h3{margin:0;font-size:16px;line-height:1.5;font-weight:600}
 .card{border:1px solid var(--line);border-radius:16px}
 .set,summary{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 20px}
-.set .seg{flex:none;width:300px}.set .seg button{padding:0 8px}
+.set .seg,.field{flex:none;width:300px}.set .seg button{padding:0 8px}
+.set label,.set h2{font-weight:600}.set h2 small{font-size:14px;font-weight:400;color:var(--mute);margin-left:4px}
+.field{position:relative;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;border-radius:10px;background:var(--soft)}
+.field:focus-within{outline:2px solid var(--brand);outline-offset:0}
+.field span{color:var(--mute)}
+.field input{flex:1;width:100%;height:52px;border:0;outline:0;background:none;padding:0;text-align:right;font-size:16px;font-weight:600}
+.field.cur b{flex:1;font-size:16px}
 details{border-top:1px solid var(--line)}
 summary{min-height:60px;cursor:pointer;list-style:none;border-radius:0 0 16px 16px;-webkit-tap-highlight-color:transparent}
 summary::-webkit-details-marker{display:none}
@@ -154,7 +160,7 @@ summary svg{transition:transform .15s}details[open] summary svg{transform:rotate
 .note p{margin-top:6px;color:var(--mute)}
 
 @media(max-width:560px){
-  .set{flex-direction:column;align-items:stretch;padding:16px}summary{padding:12px 16px}.note{padding:0 16px 20px}.set .seg{width:auto}
+  .set{flex-direction:column;align-items:stretch;padding:16px}summary{padding:12px 16px}.note{padding:0 16px 20px}.set .seg{width:auto}.set.line{flex-direction:row;align-items:center;gap:12px}.field{width:154px}
   :root{--top:20px}
   header{gap:8px}nav{gap:10px}
   .box{padding-inline:16px}

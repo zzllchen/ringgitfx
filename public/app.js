@@ -15,7 +15,9 @@ const PER = { CNY: 100 }; // shown per 100, as on a bank's own screen
 const RELEASES = ['0900', '1200', '1700'];
 const lang = () => window.prefs.get('lang'), t = key => WORDS[lang()][key], nameOf = c => t('names')?.[c] ?? CURRENCIES[c][1];
 
-const deal = { code: 'USD', givesRinggit: true, amount: 100000, special: null };
+const START = 'ringgitfx-start', start = { code: 'USD', amount: 100000 }; // what the app opens on, chosen in Settings
+try { const s = JSON.parse(localStorage.getItem(START)); if (CODES.includes(s?.code)) start.code = s.code; if (s?.amount > 0) start.amount = s.amount; } catch { /* the usual start */ }
+const deal = { ...start, givesRinggit: true, special: null };
 let sessions = null, offline = false;
 let quotes = null; // live market rates: { rates per US dollar, at }
 const PICK = 'ringgitfx-base';
@@ -39,7 +41,7 @@ const setSize = (el, text) => { el.classList.toggle('long', text.length > 11); e
  * `key` says what the figure is, so changing currency or amount is not mistaken for a price move.
  */
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const small = matchMedia('(max-width: 640px)'), bankNegara = () => t(small.matches ? 'bankShort' : 'bank'); // short name where space is tight
+const isSmall = () => innerWidth <= 640 * window.prefs.scale(), bankNegara = () => t(isSmall() ? 'bankShort' : 'bank'); // short name where space is tight
 function show(el, key, value, text) {
   const field = el.tagName === 'INPUT' ? 'value' : 'textContent', was = el.shown;
   if (el[field] !== text) el[field] = text;
@@ -92,6 +94,9 @@ function draw() {
     $('gain-name').textContent = t(wrong ? 'check' : extra < 0 ? 'less' : extra > 0 ? 'more' : 'difference');
     show($('gain-get'), key, extra, `${extra > 0 ? '+' : extra < 0 ? '−' : ''}${money(Math.abs(extra))}`);
   }
+  $('start-flag').src = flag(start.code); $('start-code').textContent = $('start-pick').value = start.code; $('step-code').textContent = code;
+  const places = Math.max(4, Math.round(-Math.log10(stepOf(base ?? 1, 'small'))));
+  document.querySelectorAll('[data-pref=step]').forEach(b => { b.textContent = fmt(stepOf(base ?? 1, b.value), places); });
   document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
   document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; else b.textContent = bankNegara(); });
 }
@@ -105,7 +110,7 @@ function setAdded(list) {
   drawRates();
 }
 function drawRates() {
-  const live = isLive(), codes = [...LISTED, ...added], layout = [live, small.matches, lang(), ...codes].join();
+  const live = isLive(), codes = [...LISTED, ...added], layout = [live, isSmall(), lang(), ...codes].join();
   if ($('rows').dataset.layout !== layout) { // build the rows once, then only change the figures
     $('rows').dataset.layout = layout;
     $('heads').innerHTML = [t('currency'), ...(live ? [t('live'), bankNegara(), t('versus') + bankNegara()] : [t('buying'), t('middle'), t('selling')])].map(h => `<th scope="col">${h}</th>`).join('');
@@ -142,7 +147,7 @@ const setSpecial = r => { deal.special = isRate(r) && r !== baseRate() ? r : nul
 const press = way => {
   const base = baseRate(), now = deal.special ?? base;
   if (!now) return;
-  setSpecial(round(now + way * stepOf(base ?? now), 6)); $('rate').blur(); draw();
+  setSpecial(round(now + way * stepOf(base ?? now, window.prefs.get('step')), 6)); $('rate').blur(); draw();
 };
 const on = (id, type, fn) => $(id).addEventListener(type, fn);
 on('amount', 'input', e => { tidyAmount(e.target); deal.amount = parseAmount(e.target.value); draw(); });
@@ -177,13 +182,26 @@ const fixed = [...document.querySelectorAll('[data-t], [data-a]')].map(el => ({ 
 function putWords() {
   document.documentElement.lang = { en: 'en', ms: 'ms', zh: 'zh-Hans' }[lang()]; document.title = `RinggitFX – ${t('tagline')}`;
   for (const { el, key, aria, english } of fixed) { const text = (lang() === 'en' ? english : t(key) ?? english).replace('{bank}', bankNegara()); if (aria) el.setAttribute('aria-label', text); else el.textContent = text; }
-  for (const id of ['give-pick', 'get-pick']) $(id).innerHTML = CODES.map(c => `<option value="${c}">${c} – ${nameOf(c)}</option>`).join('');
+  for (const id of ['give-pick', 'get-pick', 'start-pick']) $(id).innerHTML = CODES.map(c => `<option value="${c}">${c} – ${nameOf(c)}</option>`).join('');
   for (const b of $('others').children) b.setAttribute('aria-label', nameOf(b.dataset.code));
   prefs.forEach(b => b.setAttribute('aria-pressed', b.value === window.prefs.get(b.dataset.pref)));
   document.documentElement.classList.remove('wait');
 }
 const prefs = [...document.querySelectorAll('[data-pref]')];
-prefs.forEach(b => b.addEventListener('click', () => { if (window.prefs.set(b.dataset.pref, b.value)) again(); else { putWords(); drawAll(); } }));
+prefs.forEach(b => b.addEventListener('click', () => { window.prefs.set(b.dataset.pref, b.value); putWords(); drawAll(); }));
+
+/** Remembers what the app opens on, and shows it on Convert at once. */
+function setStart(change) {
+  Object.assign(start, change); try { localStorage.setItem(START, JSON.stringify(start)); } catch { /* private mode */ }
+  Object.assign(deal, start, { givesRinggit: true, special: null }); putAmounts(); draw();
+}
+const putAmounts = () => { for (const [id, n] of [['amount', deal.amount], ['start-amount', start.amount]]) if (document.activeElement !== $(id)) $(id).value = n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+on('start-pick', 'change', e => { setStart({ code: e.target.value }); e.target.blur(); });
+on('start-amount', 'input', e => { tidyAmount(e.target); const n = parseAmount(e.target.value); if (n) setStart({ amount: n }); });
+on('start-amount', 'focus', e => e.target.select());
+on('start-amount', 'keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+on('start-amount', 'blur', e => { if (parseAmount(e.target.value)) putAmounts(); else setStart({ amount: 100000 }); }); // left empty: the usual start
+putAmounts();
 
 /* ---------- Getting the rates ---------- */
 const giveUp = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // AbortSignal.timeout, for older phones too
@@ -245,7 +263,7 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = '1453c4d0d8'; // filled in by tools/version.mjs when publishing
+const VERSION = 'e4465480a9'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
 /** Loads the page again and carries the current deal over. */
 function again() { try { sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value })); } catch { /* private mode */ } location.reload(); }
@@ -278,5 +296,6 @@ setInterval(getLive, 10e3);
 setInterval(refresh, 60e3);
 document.addEventListener('visibilitychange', () => { wake(); update(true); });
 addEventListener('online', wake);
-small.addEventListener?.('change', () => { putWords(); drawAll(); }); // turned sideways, unfolded or resized
+let wasSmall = isSmall();
+addEventListener('resize', () => { if (isSmall() !== wasSmall) { wasSmall = isSmall(); putWords(); drawAll(); } }); // turned sideways, unfolded or resized
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

@@ -17,7 +17,7 @@ Results are rounded once, at the end. If Live stops for two minutes, the page go
 | `public/` | The page. Everything in here is public |
 | `bnm.js`, `feeds.js` | Read Bank Negara and the live rates |
 | `worker.js`, `wrangler.jsonc` | Cloudflare hosting. Publish: `npx wrangler deploy`, then again with `--name tukar` so the first link keeps working |
-| `public/theme.js` | Colours, text size and language chosen in Settings, applied before the page is drawn |
+| `public/theme.js` | Colours, text size, tap size and language chosen in Settings, applied before the page is drawn |
 | `public/lang.js` | The words in English, Malay and Chinese |
 | `tools/version.mjs` | Runs before each publish. Apps on a home screen see the new version within a minute, or when reopened, and update themselves |
 | `server.mjs`, `Start RinggitFX.bat` | Runs it on this computer, http://localhost:8130 |

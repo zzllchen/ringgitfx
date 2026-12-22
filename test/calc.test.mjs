@@ -37,7 +37,8 @@ test('reading typed amounts', () => {
   assert.deepEqual(['', 'abc', '1.2.3', '-5'].map(c.parseAmount), [null, null, null, null]);
 });
 test('+ and - steps, and the typing check', () => {
-  assert.deepEqual([4.185, 0.6239, 12.25, 0.0227].map(r => c.round(c.stepOf(r), 6)), [0.001, 0.0001, 0.01, 0.00001]);
+  assert.deepEqual([4.185, 0.6239, 12.25, 0.0227].map(r => c.stepOf(r)), [0.001, 0.0001, 0.01, 0.00001]);
+  assert.deepEqual([4.185, 62.26, 0.0227].flatMap(r => [c.stepOf(r, 'small'), c.stepOf(r, 'big')]), [0.0001, 0.005, 0.001, 0.05, 0.000001, 0.00005]);
   assert.deepEqual([c.looksWrong(4.15, 4.185), c.looksWrong(41.5, 4.185), c.looksWrong(0.415, 4.185)], [false, true, true]);
 });
 test('newest release: date first, then time of day', () => {

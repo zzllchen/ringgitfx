@@ -43,8 +43,8 @@ export function convert({ amount, code, unit, rate, givesRinggit }) {
   return givesRinggit ? round(amount * unit / rate, decimalsOf(code)) : round(amount * rate / unit, 2);
 }
 
-/** One press of + or -: 4.1850 moves by 0.001, 0.6239 by 0.0001. */
-export const stepOf = rate => 10 ** (Math.floor(Math.log10(rate)) - 3);
+/** One press of + or -: 4.1850 moves by 0.001, 0.6239 by 0.0001. Small is a tenth of that, big is five times. */
+export const stepOf = (rate, size = 'normal') => round(10 ** (Math.floor(Math.log10(rate)) - 3) * { small: 0.1, normal: 1, big: 5 }[size], 6);
 
 /** A typed rate more than 5% away from Bank Negara is probably a typing mistake. */
 export const looksWrong = (rate, bank) => Math.abs(rate / bank - 1) > 0.05;
