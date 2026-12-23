@@ -7,7 +7,7 @@ const write = (key, v) => { try { if (v) localStorage.setItem(key, JSON.stringif
 const day = at => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(at), isToday = at => Boolean(at) && day(at) === day(Date.now());
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** `rates`: { USD: [unit, buying, middle, selling, when it was keyed in] }. The starting rates have no time. */
+/** `rates`: { USD: [unit, buying, middle, selling, when it was keyed in] } */
 export const boc = { rates: {} };
 /** When these currencies were keyed in: `at`, and `old` when that is not today. For a deal the oldest counts, for a list the newest. `none`: a rate is missing. */
 export function keyedIn(codes, deal) {
@@ -17,11 +17,15 @@ export function keyedIn(codes, deal) {
   return { at, old: !isToday(at) };
 }
 export const isOld = code => !isToday(boc.rates[code]?.[4]);
-/** Reads the rates saved on this device. The first time there are none, so it asks for the starting rates. */
+/** Reads the rates saved on this device, and the starting rates for those not keyed in yet. The bank gave those on `day`: midnight stands for "that day, time not known". */
 export async function loadBoc() {
-  const saved = read(KEY);
-  if (saved?.rates) { boc.rates = saved.rates; return; }
-  try { const res = await fetch('boc-start.json', { cache: 'no-cache' }), start = res.ok && await res.json(); if (start && !Object.keys(boc.rates).length) boc.rates = start.rates; } catch { /* none: the page is empty until they are keyed in */ }
+  boc.rates = read(KEY)?.rates ?? {};
+  const kept = Object.values(boc.rates);
+  if (kept.length && kept.every(r => r[4])) return;
+  try {
+    const res = await fetch('boc-start.json', { cache: 'no-cache' }), start = res.ok && await res.json(), first = !Object.keys(boc.rates).length;
+    if (start) for (const [c, r] of Object.entries(start.rates)) if (first || (boc.rates[c] && !boc.rates[c][4])) boc.rates[c] = [...r, Date.parse(`${start.day}T00:00+08:00`) || null];
+  } catch { /* none: the page is empty until they are keyed in */ }
 }
 
 /**

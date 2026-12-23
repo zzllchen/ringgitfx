@@ -76,7 +76,8 @@ function bocStamp(codes, forDeal) {
   const { none, at, old } = keyedIn(codes.filter(c => c !== 'MYR'), forDeal), locale = LOCALE[lang()], zone = { timeZone: 'Asia/Kuala_Lumpur' };
   if (none || !at) return { old, text: t(none ? 'keyIn' : 'notToday') };
   const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hour12: true, ...zone }).format(at);
-  return { old, text: `${t('keyed')} ${old ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...zone }).format(at) : t('today')}${t('comma')}${time}` };
+  const timed = (at + 8 * 3600e3) % 864e5 !== 0; // midnight: only the day is known
+  return { old, text: `${t('keyed')} ${old ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...zone }).format(at) : t('today')}${timed ? t('comma') + time : ''}` };
 }
 function stamp(rates) {
   const s = newest(sessions), day = o => new Intl.DateTimeFormat(LOCALE[lang()], { day: 'numeric', month: 'short', timeZone: 'UTC', ...o }).format(new Date(`${s.date}T00:00:00Z`));
@@ -353,7 +354,7 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = 'ab6ff4ad2a'; // filled in by tools/version.mjs when publishing
+const VERSION = 'c1737ef879'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
 /** Loads the page again and carries the current deal over. */
 function again() { try { sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value })); } catch { /* private mode */ } location.reload(); }
