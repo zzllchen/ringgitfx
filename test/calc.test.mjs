@@ -75,3 +75,16 @@ test('every saved Bank Negara row is in order', async () => {
   const { sessions } = JSON.parse(await readFile(new URL('../public/data/latest.json', import.meta.url), 'utf8'));
   for (const s of Object.values(sessions)) for (const [code, row] of Object.entries(s.rates)) { const r = c.fromBnm(row); assert.ok(r.buy <= r.mid && r.mid <= r.sell, code); }
 });
+
+test('the middle rate fills itself in, sitting where it did before', () => {
+  assert.equal(c.middleOf(2, 3), 2.5);
+  assert.equal(c.middleOf(2.61, 2.7), 2.655);
+  assert.equal(c.middleOf(2.6011, 2.6912), 2.6462);
+  assert.equal(c.middleOf(4.1, 4.2, [4, 4.05, 4.1]), 4.15);
+  assert.equal(c.middleOf(60.2, 62.2, [60, 60.9, 62]), 61.1); // not halfway the day before either
+  assert.equal(c.middleOf(0.0221, 0.0235, [0.022, 0.0227, 0.0234]), 0.0228);
+  assert.equal(c.middleOf(50.1, 52.1, [50.3, 51.27, 52.3]), 51.07); // short figures still give a full middle
+  assert.equal(c.middleOf(0.0221, 0.0235, [0.0221, 0.0228, 0.0234]), 0.0228); // a rounded halfway is still halfway
+  assert.equal(c.middleOf(4.1, 4.2, [4.1, 4.16, 4.2]), 4.16); // unchanged
+  assert.equal(c.middleOf(2, 3, [5, 9, 6]), 2.5); // nonsense before: halfway
+});

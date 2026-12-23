@@ -20,6 +20,16 @@ export function parseAmount(text) {
   return n <= 1e13 ? n : null;
 }
 
+const placesOf = n => (String(n).split('.')[1] ?? '').length;
+/** The middle rate for a new buying and selling rate, sitting between them as it did in `before` [buy, mid, sell]. Usually halfway. */
+export function middleOf(buy, sell, before) {
+  const [b, m, s] = before ?? [], places = Math.max(placesOf(buy), placesOf(sell));
+  if (m > b && m < s && buy === b && sell === s) return m; // nothing changed
+  const half = !(m > b && m < s) || Math.abs(m - (b + s) / 2) < 0.6 * 10 ** -placesOf(m); // halfway, as near as its own digits can say
+  if (half) return round((buy + sell) / 2, Math.max(places, Math.min(places + 1, 4))); // halfway may need one more digit
+  return round(buy + (m - b) / (s - b) * (sell - buy), Math.max(places, placesOf(m)));
+}
+
 /** The newest release: latest date first, then the later time of day. */
 export function newest(sessions) {
   let best = null;

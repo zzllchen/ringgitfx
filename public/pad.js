@@ -28,19 +28,23 @@ function glide(change) {
 
 /**
  * `figures`: for each input, `zone` (what to tap), `typed` (a key changed it), `left` (finished) and `see` (what should stay in view).
+ * In a list, `next` gives the one to go to after it, and the pad's tick becomes an arrow. `passed`: the arrow or tick was pressed on it.
  */
 export function setUpPad(figures) {
   const keys = $('pad'), many = $('many');
   const open = id => {
     if (pad.id === id) { pad.fresh = false; drawPad(); return; } // a second tap: carry on with the figure that is there
     const was = pad.id; if (was) finish(was);
-    pad.id = id; pad.fresh = $(id).value !== ''; many.value = many.textContent = id === 'rate' ? '00' : '000';
-    glide(() => { root.dataset.pad = id; figures[id].see.scrollIntoView({ block: 'nearest' }); }); drawPad();
+    pad.id = id; pad.fresh = $(id).value !== ''; many.value = many.textContent = /amount/.test(id) ? '000' : '00';
+    const list = figures[id].next; keys.classList.toggle('more', Boolean(list?.())); $(id).parentNode.classList.add('on');
+    glide(() => { root.dataset.pad = list ? 'list' : id; figures[id].see.scrollIntoView({ block: 'nearest', behavior: list && !calm.matches ? 'smooth' : 'auto' }); }); drawPad();
   };
-  const finish = id => { pad.id = null; $(id).classList.remove('fresh'); figures[id].left?.(); };
+  const finish = id => { pad.id = null; $(id).classList.remove('fresh'); $(id).parentNode.classList.remove('on'); figures[id].left?.(); };
   const close = () => { stop(); if (!pad.id) return; const was = pad.id; glide(() => { delete root.dataset.pad; }); finish(was); };
   const press = k => {
     if (!pad.id) return;
+    if (k === 'next' || k === 'done') figures[pad.id].passed?.();
+    if (k === 'next') { open(figures[pad.id].next()); $('say').textContent = `${$(pad.id).getAttribute('aria-label')} ${$(pad.id).value}`; return; }
     if (k === 'done') { close(); return; }
     const el = $(pad.id), now = el.value;
     el.value = k === 'clear' ? '' : k === 'delete' ? now.slice(0, -1) : (pad.fresh ? '' : now) + k;
@@ -48,13 +52,17 @@ export function setUpPad(figures) {
     el.parentNode.querySelector('.mark i').getAnimations?.().forEach(a => { a.currentTime = 0; }); // the cursor stays lit while typing
   };
 
-  let held, hold; const stop = () => { clearTimeout(hold); clearInterval(hold); };
+  let held, hold, mine = 0; const stop = () => { clearTimeout(hold); clearInterval(hold); };
   keys.addEventListener('pointerdown', e => {
     const key = e.target.closest('button'); if (!key || e.button) return;
-    held = key; press(key.value);
+    const mouse = e.pointerType === 'mouse'; held = mouse ? key : null; mine = mouse ? 0 : Date.now(); press(key.value);
     if (!calm.matches) key.animate([{ backgroundColor: 'var(--press)', transform: 'scale(.95)' }, {}], { duration: 280, easing: 'ease-out' });
     stop(); if (key.value === 'delete') hold = setTimeout(() => { hold = setInterval(press, 80, 'delete'); }, 450); // keep it down to clear quickly
   });
+  // A touch already did its work above. The click that follows must do nothing: by then the pad may be gone, and it would press what was under it
+  keys.addEventListener('touchstart', e => { if (e.cancelable && Date.now() - mine < 600) e.preventDefault(); }, { passive: false });
+  addEventListener('pointerdown', e => { if (!keys.contains(e.target)) mine = 0; }, true);
+  addEventListener('click', e => { if (Date.now() - mine < 600) { mine = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true); // the page was still gliding, so the phone sent it anyway
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, stop);
   keys.addEventListener('click', e => { const key = e.target.closest('button'); if (key && key !== held) press(key.value); held = null; }); // screen readers send only this
   keys.addEventListener('contextmenu', e => e.preventDefault());
@@ -68,10 +76,10 @@ export function setUpPad(figures) {
   addEventListener('click', e => { if (elsewhere(e.target)) close(); }, true); // on a button only once the tap has landed: closing moves the page
   addEventListener('keydown', e => { // a tablet with a keyboard
     if (!pad.id || e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = /^[\d.]$/.test(e.key) ? e.key : { Backspace: 'delete', Enter: 'done', Escape: 'done' }[e.key];
-    if (k) { e.preventDefault(); press(k); }
+    const k = /^[\d.]$/.test(e.key) ? e.key : { Backspace: 'delete', Enter: keys.classList.contains('more') ? 'next' : 'done', Escape: 'done' }[e.key];
+    if (k && !(e.key === 'Enter' && e.target.closest?.('button, a'))) { e.preventDefault(); press(k); }
   });
-  const fit = () => { for (const id in figures) { $(id).readOnly = touch.matches; $(id).tabIndex = touch.matches ? -1 : 0; } if (!touch.matches) close(); };
+  const fit = () => { for (const id in figures) $(id).readOnly = touch.matches; if (!touch.matches) close(); };
   touch.addEventListener?.('change', fit); fit();
   return close;
 }

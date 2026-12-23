@@ -3,3 +3,5 @@ tukar-backup-*.json
 node_modules/
 .wrangler/
 *.tmp
+# Starting BOC rates, from the bank's own screen: on the website, never in this public code
+public/boc-start.json

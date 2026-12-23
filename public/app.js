@@ -3,6 +3,7 @@ import { WORDS, LOCALE } from './lang.js';
 import { roll } from './roll.js';
 import { pad, busy, drawPad, setUpPad } from './pad.js';
 import { setUpPicker } from './picker.js';
+import { boc, isOld, keyedIn, loadBoc, setUpBoc } from './boc.js';
 
 const $ = id => document.getElementById(id);
 const CURRENCIES = {
@@ -14,7 +15,7 @@ const CURRENCIES = {
 };
 const ALL = Object.keys(CURRENCIES), CODES = ALL.filter(c => c !== 'MYR');
 const LISTED = ALL.slice(0, 12), OTHERS = ALL.slice(12); // the Rates tab starts with the first twelve, in this order
-const PER = { CNY: 100 }; // shown per 100, as on a bank's own screen
+const PER = Object.fromEntries('CNY HKD IDR JPY THB AED INR KHR KRW MMK NPR PHP PKR SAR TWD VND'.split(' ').map(c => [c, 100])); // shown per 100, as on a bank's own screen
 const RELEASES = ['0900', '1200', '1700'];
 const lang = () => window.prefs.get('lang'), t = key => WORDS[lang()][key], nameOf = c => t('names')?.[c] ?? CURRENCIES[c][1];
 
@@ -25,19 +26,25 @@ const deal = opening();
 let sessions = null, offline = false;
 let quotes = null; // live market rates: { rates per US dollar, at }
 const PICK = 'ringgitfx-base';
-let wantLive = true;
-try { wantLive = localStorage.getItem(PICK) !== 'bnm'; } catch { /* private mode */ }
-const isLive = () => wantLive && quotes != null && Date.now() - quotes.at < 120e3; // too old: back to Bank Negara
+let want = 'live';
+try { const v = localStorage.getItem(PICK); if (['bnm', 'boc'].includes(v)) want = v; } catch { /* private mode */ }
+/** Where the rates shown come from: live, bnm or boc. */
+const source = () => (want === 'live' && !(quotes != null && Date.now() - quotes.at < 120e3) ? 'bnm' : want); // live but too old: back to Bank Negara
+const isLive = () => source() === 'live', isBoc = () => source() === 'boc';
 const RINGGIT = { unit: 1, buy: 1, mid: 1, sell: 1 };
 const bnmOf = code => (code === 'MYR' ? RINGGIT : fromBnm(newest(sessions)?.rates[code], PER[code]));
+const unitOf = code => bnmOf(code)?.unit ?? PER[code] ?? 1;
+const bocOf = code => (code === 'MYR' ? RINGGIT : fromBnm(boc.rates[code]));
+/** The bank's buying, middle and selling rate on the board that is showing. */
+const boardOf = code => (isBoc() ? bocOf(code) : bnmOf(code));
 const liveOf = code => { if (code === 'MYR') return 1; const b = bnmOf(code); return liveRate(quotes?.rates, code, b?.unit ?? PER[code], b?.mid); };
 /** How the deal is quoted: `unit` of `one` costs so much of `other`. */
-const quote = () => { const p = pairOf(deal.give, deal.get), ringgit = p.other === 'MYR'; return { ...p, ringgit, unit: ringgit ? bnmOf(p.one)?.unit ?? PER[p.one] ?? 1 : 1 }; };
-/** The rate the deal starts from: the live middle rate, or Bank Negara buying or selling. */
+const quote = () => { const p = pairOf(deal.give, deal.get), ringgit = p.other === 'MYR'; return { ...p, ringgit, unit: ringgit ? boardOf(p.one)?.unit ?? unitOf(p.one) : 1 }; };
+/** The rate the deal starts from: the live middle rate, or Bank Negara's or BOC's buying or selling. */
 function baseRate() {
   const { one, other, divide, ringgit } = quote();
   if (isLive()) return ringgit ? liveOf(one) : liveOf(one) && liveOf(other) ? crossLive(quotes.rates, one, other) : null;
-  return ringgit ? bnmOf(one)?.[divide ? 'sell' : 'buy'] : crossBank(bnmOf(one), bnmOf(other), divide);
+  return ringgit ? boardOf(one)?.[divide ? 'sell' : 'buy'] : crossBank(boardOf(one), boardOf(other), divide);
 }
 
 /* ---------- Showing ---------- */
@@ -64,6 +71,13 @@ function show(el, key, value, text) {
   el.flash = face.animate(calm.matches ? [on, on] : [on, { ...on, offset: 1 / 3 }, {}], { duration: 1500, easing: 'ease-out' });
 }
 
+/** When the BOC rates for these currencies were keyed in. `old`: not today, so they need keying in again. */
+function bocStamp(codes, forDeal) {
+  const { none, at, old } = keyedIn(codes.filter(c => c !== 'MYR'), forDeal), locale = LOCALE[lang()], zone = { timeZone: 'Asia/Kuala_Lumpur' };
+  if (none || !at) return { old, text: t(none ? 'keyIn' : 'notToday') };
+  const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hour12: true, ...zone }).format(at);
+  return { old, text: `${t('keyed')} ${old ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...zone }).format(at) : t('today')}${t('comma')}${time}` };
+}
 function stamp(rates) {
   const s = newest(sessions), day = o => new Intl.DateTimeFormat(LOCALE[lang()], { day: 'numeric', month: 'short', timeZone: 'UTC', ...o }).format(new Date(`${s.date}T00:00:00Z`));
   if (isLive()) {
@@ -83,15 +97,15 @@ function showCurrency(side, code, from) {
 }
 
 function draw() {
-  const { give, get: gets, amount, special } = deal, { one, other, divide, ringgit, unit } = quote(), live = isLive();
-  const base = baseRate(), rate = special ?? base, key = [live, give, gets, amount, special].join(), rateText = n => fmtRate(n, live || !ringgit);
+  const { give, get: gets, amount, special } = deal, { one, other, divide, ringgit, unit } = quote(), live = isLive(), from = source();
+  const base = baseRate(), rate = special ?? base, key = [from, give, gets, amount, special].join(), rateText = n => fmtRate(n, live || !ringgit);
   showCurrency('give', give, 8); showCurrency('get', gets, -8);
   const work = r => convert({ amount: amount ?? 0, gets, unit, rate: r, divide });
   const now = work(rate), plain = work(base), money = n => `${fmt(n, decimalsOf(gets))} ${gets}`;
   show($('get'), key, now, now == null ? '–' : fmt(now, decimalsOf(gets)));
   setSize($('get-num'), $('get').textContent); setSize($('amount-num'), $('amount').value);
 
-  const name = live ? t('liveMarket') : bankNegara();
+  const name = { live: t('liveMarket'), bnm: bankNegara(), boc: 'BOC' }[from];
   $('rate-name').textContent = t(special ? 'special' : 'rate');
   $('rate-per').textContent = ringgit ? `${special ? '' : t(live ? 'middle' : divide ? 'selling' : 'buying') + t('comma')}${unit} ${one}` : special ? `${one}/${other}` : `1 ${one} ${t('in')} ${other}`; // the short form leaves room for Reset
   if (!busy('rate')) show($('rate'), key, rate, rate ? rateText(rate) : '');
@@ -113,8 +127,13 @@ function draw() {
   showCurrency('start', start.code, 8); $('step-code').textContent = ringgit ? one : `${one}/${other}`;
   const places = Math.max(liveDecimals(base ?? 1), Math.round(-Math.log10(stepOf(base ?? 1, 'small'))));
   document.querySelectorAll('[data-pref=step]').forEach(b => { b.textContent = fmt(stepOf(base ?? 1, b.value), places); });
-  document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
-  document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; else b.textContent = bankNegara(); });
+  document.querySelectorAll('.stamp').forEach(e => { e.querySelector('span').textContent = from === 'boc' ? '' : stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && from === 'bnm'); });
+  document.querySelectorAll('.keyed').forEach(e => {
+    const forDeal = e.closest('#view-convert'), { old, text } = bocStamp(forDeal ? [give, gets] : offered(), forDeal);
+    e.hidden = from !== 'boc' && e.matches('a'); e.classList.toggle('off', old); e.querySelector('span').textContent = text;
+    if (e.matches('a')) e.setAttribute('aria-label', `${text}. ${t('keyIn')}`);
+  });
+  document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.base === from); if (b.dataset.base === 'live') b.disabled = !quotes; if (b.dataset.base === 'bnm') b.textContent = bankNegara(); });
   drawPad();
 }
 
@@ -129,24 +148,26 @@ function setAdded(list) {
 /** What the currency lists offer: the same as the Rates tab, in the same order, and always the one in use. */
 const offered = () => [...new Set([...LISTED, ...added, deal.give, deal.get, start.code])];
 function drawRates() {
-  const live = isLive(), codes = [...LISTED, ...added], layout = [live, isSmall(), lang(), ...codes].join();
+  const live = isLive(), codes = [...LISTED, ...added], layout = [source(), isSmall(), lang(), ...codes].join();
   if ($('rows').dataset.layout !== layout) { // build the rows once, then only change the figures
     $('rows').dataset.layout = layout;
     $('heads').innerHTML = [t('currency'), ...(live ? [t('live'), bankNegara(), t('versus') + bankNegara()] : [t('buying'), t('middle'), t('selling')])].map(h => `<th scope="col">${h}</th>`).join('');
     $('rows').innerHTML = codes.map(c => `<tr data-code="${c}"><th scope="row"><span><img src="${flag(c)}" alt="" width="28" height="21"><span><b></b><small>${nameOf(c)}</small></span></span></th>${'<td><span></span></td>'.repeat(3)}</tr>`).join('');
     for (const b of $('others').children) b.setAttribute('aria-pressed', added.includes(b.dataset.code));
   }
+  const mixed = isBoc() && codes.some(c => c !== 'MYR' && !isOld(c)); // some keyed in today: the others turn grey
   for (const row of $('rows').children) {
-    const c = row.dataset.code, b = bnmOf(c), [x, y, z] = row.querySelectorAll('td span'), put = (el, v, l = false) => show(el, c, v, v == null ? '–' : fmtRate(v, l));
-    row.querySelector('b').textContent = `${b?.unit > 1 ? `${b.unit} ` : ''}${c}`;
-    if (!live) { put(x, b?.buy); put(y, b?.mid); put(z, b?.sell); continue; }
+    const c = row.dataset.code, b = boardOf(c), unit = b?.unit ?? unitOf(c), [x, y, z] = row.querySelectorAll('td span'), put = (el, v, l = false) => show(el, c, v, v == null ? '–' : fmtRate(v, l));
+    row.querySelector('b').textContent = `${unit > 1 ? `${unit} ` : ''}${c}`;
+    if (!live) { row.classList.toggle('old', mixed && c !== 'MYR' && isOld(c)); put(x, b?.buy); put(y, b?.mid); put(z, b?.sell); continue; }
     const now = liveOf(c), move = now && b?.mid >= 0.1 ? round((now / b.mid - 1) * 100, 2) : null; // rupiah and dong: Bank Negara's figure is too rounded to compare
     put(x, now, true); put(y, b?.mid);
     show(z, c, move, move == null ? '–' : `${move > 0 ? '+' : move < 0 ? '−' : ''}${fmt(Math.abs(move))}%`);
     z.className = move > 0 ? 'up' : move < 0 ? 'down' : '';
   }
 }
-const drawAll = () => { draw(); drawRates(); };
+const drawAll = () => { draw(); drawRates(); board?.draw(); };
+let board;
 
 /* ---------- Typing and pressing ---------- */
 /** Adds the commas to a typed amount. "100k" becomes 100,000. */
@@ -194,7 +215,8 @@ function editable(id) {
 }
 for (const id of ['amount', 'rate', 'start-amount']) editable(id); // before the listeners below, which read the figure
 const typedAmount = () => { deal.amount = parseAmount($('amount').value); draw(); };
-const typedRate = el => { const [whole, ...rest] = el.value.replace(/[^\d.]/g, '').split('.'); el.value = (whole + (rest.length ? `.${rest.join('')}` : '')).slice(0, 10); setSpecial(parseAmount(el.value)); draw(); };
+const tidyRate = text => { const [whole, ...rest] = text.replace(/[^\d.]/g, '').split('.'); return (whole + (rest.length ? `.${rest.join('')}` : '')).slice(0, 10); };
+const typedRate = el => { el.value = tidyRate(el.value); setSpecial(parseAmount(el.value)); draw(); };
 on('amount', 'input', e => { tidyAmount(e.target); typedAmount(); });
 on('rate', 'input', e => typedRate(e.target));
 on('rate', 'blur', draw);
@@ -202,7 +224,7 @@ on('less', 'click', () => press(-1));
 on('more', 'click', () => press(1));
 on('reset', 'click', () => { deal.special = null; if (pad.id === 'rate') pad.fresh = true; draw(); });
 document.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => {
-  wantLive = b.dataset.base === 'live'; try { localStorage.setItem(PICK, b.dataset.base); } catch { /* fine */ }
+  want = b.dataset.base; try { localStorage.setItem(PICK, b.dataset.base); } catch { /* fine */ }
   setSpecial(deal.special); drawAll();
 }));
 $('others').innerHTML = OTHERS.map(c => `<button type="button" data-code="${c}"><img src="${flag(c)}" alt="" width="22" height="16">${c}</button>`).join('');
@@ -215,12 +237,17 @@ const pickFor = (side, across) => code => {
   deal[side] = code; deal.special = null; draw();
 };
 function go() {
-  const view = ['rates', 'settings'].find(v => location.hash === `#${v}`) ?? 'convert';
+  const view = ['rates', 'settings', 'boc'].find(v => location.hash === `#${v}`) ?? 'convert', was = document.body.dataset.view;
+  if (view === 'boc' && was !== 'boc' && window.started) cameFrom = was;
   document.body.dataset.view = view;
-  document.querySelectorAll('nav a').forEach(a => (a.hash === `#${view}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('nav a').forEach(a => (a.hash === `#${view === 'boc' ? 'settings' : view}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   closePad?.(); closePicker?.(); scrollTo(0, 0);
+  if (!window.started || view === was) return;
+  if (view === 'boc') $('boc-h').focus({ preventScroll: true }); // a keyboard or screen reader carries on from here
+  else if (was === 'boc') [...document.querySelectorAll('a[href="#boc"]')].find(a => a.getClientRects().length)?.focus({ preventScroll: true });
 }
-let closePad, closePicker;
+let closePad, closePicker, cameFrom = 'settings';
+const goBack = () => { location.hash = cameFrom; go(); };
 addEventListener('hashchange', go);
 
 /* Settings: language, colours and text size (kept by theme.js) */
@@ -252,11 +279,18 @@ closePicker = setUpPicker({
   get: { now: () => deal.get, codes: offered, pick: pickFor('get', 'give') },
   start: { now: () => start.code, codes: () => offered().filter(c => c !== 'MYR'), pick: code => setStart({ code }) },
 }, flag, nameOf);
+board = setUpBoc({
+  all: CODES, codes: () => offered().filter(c => c !== 'MYR'), unitOf, guide: c => bnmOf(c)?.mid, flag, name: nameOf, t, editable, tidy: tidyRate,
+  saved: () => { setSpecial(deal.special); draw(); drawRates(); setTimeout(() => { if (document.body.dataset.view === 'boc') goBack(); }, 750); }, // long enough to see the tick
+});
+on('back', 'click', goBack);
+loadBoc().then(drawAll);
 const byPad = then => el => { el.value = tidy(el.value); then(); }, box = $('amount').closest('.box'), line = $('start-amount').closest('.set');
 closePad = setUpPad({
   amount: { zone: box, see: box, typed: byPad(typedAmount) },
   rate: { zone: document.querySelector('.rate'), see: $('compare'), typed: typedRate, left: draw },
   'start-amount': { zone: line, see: line, typed: byPad(typedStart), left: leftStart },
+  ...board.figures,
 });
 
 /* ---------- Getting the rates ---------- */
@@ -319,7 +353,7 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = '1226f1c537'; // filled in by tools/version.mjs when publishing
+const VERSION = 'ab6ff4ad2a'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
 /** Loads the page again and carries the current deal over. */
 function again() { try { sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value })); } catch { /* private mode */ } location.reload(); }
@@ -351,7 +385,7 @@ const wake = () => { getLive(); refresh(); };
 putWords(); go(); draw(); wake();
 setInterval(getLive, 10e3);
 setInterval(refresh, 60e3);
-document.addEventListener('visibilitychange', () => { wake(); update(true); });
+document.addEventListener('visibilitychange', () => { if (want === 'boc') drawAll(); wake(); update(true); });
 addEventListener('online', wake);
 let wasSmall = isSmall();
 addEventListener('resize', () => { if (isSmall() !== wasSmall) { wasSmall = isSmall(); putWords(); drawAll(); } }); // turned sideways, unfolded or resized

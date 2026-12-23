@@ -43,7 +43,7 @@
       </div>
     </div>
 
-    <div class="seg" role="group" data-a="which" aria-label="Which rate"><button type="button" data-base="live"><i></i><span data-t="liveMarket">Live market</span></button><button type="button" data-base="bnm">Bank Negara</button></div>
+    <div class="seg" role="group" data-a="which" aria-label="Which rate"><button type="button" data-base="live"><i></i><span data-t="liveMarket">Live market</span></button><button type="button" data-base="bnm">Bank Negara</button><button type="button" data-base="boc">BOC</button></div>
 
     <div class="rate">
       <div><label for="rate" id="rate-name"></label><div class="per"><span id="rate-per"></span><button id="reset" type="button" data-t="reset" hidden>Reset</button></div></div>
@@ -54,11 +54,11 @@
       <div id="gain"><dt id="gain-name"></dt><dd id="gain-get"></dd></div>
       <div><dt><span id="base-name"></span> <span id="bank-rate"></span></dt><dd id="bank-get"></dd></div>
     </dl>
-    <p class="stamp"></p>
+    <p class="stamp"><span></span><a class="keyed" href="#boc" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></svg></a></p>
   </section>
 
   <section id="view-rates" aria-labelledby="rates-h">
-    <div class="head"><h1 id="rates-h" data-t="rates">Rates</h1><div class="bar"><div class="seg" role="group" data-a="which" aria-label="Which rate"><button type="button" data-base="live"><i></i><span data-t="liveMarket">Live market</span></button><button type="button" data-base="bnm">Bank Negara</button></div></div><p class="stamp"></p></div>
+    <div class="head"><h1 id="rates-h" data-t="rates">Rates</h1><div class="bar"><div class="seg" role="group" data-a="which" aria-label="Which rate"><button type="button" data-base="live"><i></i><span data-t="liveMarket">Live market</span></button><button type="button" data-base="bnm">Bank Negara</button><button type="button" data-base="boc">BOC</button></div></div><p class="stamp"><span></span><a class="keyed" href="#boc" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></svg></a></p></div>
     <table>
       <thead><tr id="heads"></tr></thead>
       <tbody id="rows"></tbody>
@@ -70,6 +70,7 @@
   <section id="view-settings" aria-labelledby="settings-h">
     <h1 id="settings-h" data-t="settings">Settings</h1>
     <div class="card">
+      <a class="set line go" href="#boc"><h2 data-t="bocRates">BOC rates</h2><span class="keyed"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
       <div class="set"><h2 id="lang-h" data-t="language">Language</h2><div class="seg" role="group" aria-labelledby="lang-h"><button type="button" data-pref="lang" value="en" lang="en">English</button><button type="button" data-pref="lang" value="ms" lang="ms">Melayu</button><button type="button" data-pref="lang" value="zh" lang="zh-Hans">中文</button></div></div>
       <div class="set"><h2 id="look-h" data-t="look">Appearance</h2><div class="seg" role="group" aria-labelledby="look-h"><button type="button" data-pref="look" value="auto" data-t="auto">Auto</button><button type="button" data-pref="look" value="light" data-t="light">Light</button><button type="button" data-pref="look" value="dark" data-t="dark">Dark</button></div></div>
       <div class="set"><h2 id="text-h" data-t="text">Text size</h2><div class="seg sizes" role="group" aria-labelledby="text-h"><button type="button" data-pref="text" value="normal" data-a="textNormal" aria-label="Normal">A</button><button type="button" data-pref="text" value="large" data-a="textLarge" aria-label="Large">A</button><button type="button" data-pref="text" value="largest" data-a="textLargest" aria-label="Largest">A</button></div></div>
@@ -86,6 +87,9 @@
           <h3 data-t="bankTitle">Bank Negara (BNM)</h3>
           <p data-t="note4">Bank Negara is like the headmaster. It announces the official rate three times each working day: 9 am, 12 noon and 5 pm. It can come late, so check the date and time on the screen.</p>
           <p data-t="note7">It only gives prices in ringgit. So to change SGD to USD, the app changes SGD to ringgit first, then ringgit to USD.</p>
+          <h3>BOC</h3>
+          <p data-t="note8">This is your own bank’s price list. It is not on the internet, so you type it in each morning before you meet customers. If it says “Not today’s rates”, it is time to type the new ones.</p>
+          <p data-t="note9">Type Buying and Selling, and Middle fills itself in. If Middle matches your bank’s screen, you typed them right. Grey means not done today. If a rate is the same as yesterday, just tap the arrow. The rates stay on this phone only.</p>
           <h3 data-t="colours">Green and red</h3>
           <p data-t="note5">A number flashes green when it goes up, and red when it goes down. “vs {bank}” shows how far the live price is above or below the official one.</p>
           <h3 data-t="special">Special rate</h3>
@@ -94,6 +98,14 @@
       </details>
     </div>
   </section>
+
+  <section id="view-boc" aria-labelledby="boc-h">
+    <div class="title"><button id="back" type="button" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="boc-h" tabindex="-1" data-t="bocRates">BOC rates</h1></div>
+    <div class="line names"><span data-t="currency">Currency</span><span data-t="buying">Buying</span><span data-t="middle">Middle</span><span data-t="selling">Selling</span></div>
+    <div id="boc-rows"></div>
+    <div class="foot"><button id="save" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg><span></span></button></div>
+  </section>
+  <p id="say" role="status"></p>
 </main>
 <noscript><p>RinggitFX needs JavaScript to be turned on.</p></noscript>
 <div id="shade"></div>
@@ -102,6 +114,7 @@
   <button type="button" value="1">1</button><button type="button" value="2">2</button><button type="button" value="3">3</button><button type="button" value="delete" class="side" data-a="del" aria-label="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM12 9.5l5 5m0-5-5 5"/></svg></button>
   <button type="button" value="4">4</button><button type="button" value="5">5</button><button type="button" value="6">6</button><button type="button" value="clear" class="side" data-a="clear" aria-label="Clear">C</button>
   <button type="button" value="7">7</button><button type="button" value="8">8</button><button type="button" value="9">9</button><button type="button" value="done" class="done" data-a="done" aria-label="Done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+  <button type="button" value="next" class="done next" data-a="next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
   <button type="button" value=".">.</button><button type="button" value="0">0</button><button type="button" value="000" id="many">000</button>
 </div>
 <script type="module" src="app.js"></script>
