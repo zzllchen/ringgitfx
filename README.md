@@ -19,6 +19,8 @@ Results are rounded once, at the end. If Live stops for two minutes, the page go
 | `worker.js`, `wrangler.jsonc` | Cloudflare hosting. Publish: `npx wrangler deploy`, then again with `--name tukar` so the first link keeps working |
 | `public/theme.js` | Colours, text size, tap size and language chosen in Settings, applied before the page is drawn |
 | `public/lang.js` | The words in English, Malay and Chinese |
+| `public/pad.js` | The number pad on phones and tablets. Computers use their own keyboard |
+| `public/roll.js` | Rolls the result to each new figure, digit by digit |
 | `tools/version.mjs` | Runs before each publish. Apps on a home screen see the new version within a minute, or when reopened, and update themselves |
 | `server.mjs`, `Start RinggitFX.bat` | Runs it on this computer, http://localhost:8130 |
 | `tools/refresh.mjs`, `.github/` | The GitHub Pages copy |

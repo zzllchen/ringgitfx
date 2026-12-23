@@ -1,5 +1,7 @@
 import { round, decimalsOf, isRate, parseAmount, newest, fromBnm, pairOf, crossBank, crossLive, convert, stepOf, looksWrong, liveRate, liveDecimals } from './calc.js';
 import { WORDS, LOCALE } from './lang.js';
+import { roll } from './roll.js';
+import { pad, busy, drawPad, setUpPad } from './pad.js';
 
 const $ = id => document.getElementById(id);
 const CURRENCIES = {
@@ -50,14 +52,15 @@ const setSize = (el, text) => { for (const [name, over] of [['long', 10], ['xlon
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const isSmall = () => innerWidth <= 640 * window.prefs.scale(), bankNegara = () => t(isSmall() ? 'bankShort' : 'bank'); // short name where space is tight
 function show(el, key, value, text) {
-  const field = el.tagName === 'INPUT' ? 'value' : 'textContent', was = el.shown;
+  const field = el.tagName === 'INPUT' ? 'value' : 'textContent', was = el.shown, face = el.parentNode.querySelector('.roll') ?? el;
   if (el[field] !== text) el[field] = text;
+  if (face !== el && face.text !== text) { face.text = text; roll(face, text); }
   el.shown = { key, value, text };
   if (!was || was.key !== key || was.text === text || value == null || was.value == null || value === was.value) return;
   const move = value > was.value ? 'up' : 'down', on = { color: `var(--${move})`, backgroundColor: `var(--${move}-soft)` };
   el.dataset.move = move;
   el.flash?.cancel();
-  el.flash = el.animate(calm.matches ? [on, on] : [on, { ...on, offset: 1 / 3 }, {}], { duration: 1500, easing: 'ease-out' });
+  el.flash = face.animate(calm.matches ? [on, on] : [on, { ...on, offset: 1 / 3 }, {}], { duration: 1500, easing: 'ease-out' });
 }
 
 function stamp(rates) {
@@ -77,12 +80,12 @@ function draw() {
   const work = r => convert({ amount: amount ?? 0, gets, unit, rate: r, divide });
   const now = work(rate), plain = work(base), money = n => `${fmt(n, decimalsOf(gets))} ${gets}`;
   show($('get'), key, now, now == null ? '–' : fmt(now, decimalsOf(gets)));
-  setSize($('get'), $('get').textContent); setSize($('amount'), $('amount').value);
+  setSize($('get-num'), $('get').textContent); setSize($('amount-num'), $('amount').value);
 
   const name = live ? t('liveMarket') : bankNegara();
   $('rate-name').textContent = t(special ? 'special' : 'rate');
   $('rate-per').textContent = ringgit ? `${special ? '' : t(live ? 'middle' : divide ? 'selling' : 'buying') + t('comma')}${unit} ${one}` : special ? `${one}/${other}` : `1 ${one} ${t('in')} ${other}`; // the short form leaves room for Reset
-  if (document.activeElement !== $('rate')) show($('rate'), key, rate, rate ? rateText(rate) : '');
+  if (!busy('rate')) show($('rate'), key, rate, rate ? rateText(rate) : '');
   $('rate').placeholder = base ? rateText(base) : '';
   const wrong = Boolean(special && base && looksWrong(special, base));
   $('step').classList.toggle('wrong', wrong); $('rate').setAttribute('aria-invalid', wrong);
@@ -103,6 +106,7 @@ function draw() {
   document.querySelectorAll('[data-pref=step]').forEach(b => { b.textContent = fmt(stepOf(base ?? 1, b.value), places); });
   document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
   document.querySelectorAll('[data-base]').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.base === 'live') === live); if (b.dataset.base === 'live') b.disabled = !quotes; else b.textContent = bankNegara(); });
+  drawPad();
 }
 
 /* The Rates tab and the currency lists: twelve currencies, and any others added on this device. */
@@ -142,14 +146,18 @@ function drawRates() {
 const drawAll = () => { draw(); drawRates(); };
 
 /* ---------- Typing and pressing ---------- */
-/** Adds the commas while typing and keeps the cursor where it was. "100k" becomes 100,000. */
-function tidyAmount(el) {
-  const right = el.value.slice(el.selectionStart).replace(/[^\d.]/g, '').length;
-  let t = el.value.toLowerCase().replace(/[^\d.km]/g, '');
+/** Adds the commas to a typed amount. "100k" becomes 100,000. */
+function tidy(text) {
+  let t = text.toLowerCase().replace(/[^\d.km]/g, '');
   if (/[km]/.test(t)) t = String(parseAmount(t) ?? t.replace(/[km]/g, ''));
   const [whole, ...rest] = t.split('.');
   const digits = whole.slice(0, 12).replace(/^0+(?=\d)/, '');
-  el.value = digits.replace(/\B(?=(\d{3})+$)/g, ',') + (rest.length ? `.${rest.join('').slice(0, 2)}` : '');
+  return digits.replace(/\B(?=(\d{3})+$)/g, ',') + (rest.length ? `.${rest.join('').slice(0, 2)}` : '');
+}
+/** The same while typing on a keyboard, keeping the cursor where it was. */
+function tidyAmount(el) {
+  const right = el.value.slice(el.selectionStart).replace(/[^\d.]/g, '').length;
+  el.value = tidy(el.value);
   let i = el.value.length;
   for (let n = 0; i > 0 && n < right; i--) if (el.value[i - 1] !== ',') n++;
   if (el.value[i - 1] === ',') i--; // before the comma, so backspace always removes a digit
@@ -159,7 +167,7 @@ const setSpecial = r => { deal.special = isRate(r) && r !== baseRate() ? r : nul
 const press = way => {
   const base = baseRate(), now = deal.special ?? base;
   if (!now) return;
-  setSpecial(round(now + way * stepOf(base ?? now, window.prefs.get('step')), 6)); $('rate').blur(); draw();
+  setSpecial(round(now + way * stepOf(base ?? now, window.prefs.get('step')), 6)); $('rate').blur(); if (pad.id === 'rate') pad.fresh = true; draw();
 };
 const on = (id, type, fn) => $(id).addEventListener(type, fn);
 /**
@@ -170,7 +178,7 @@ function editable(id) {
   const el = $(id); let old = null, again = false;
   const fresh = yes => { old = yes ? el.value : null; el.classList.toggle('fresh', yes); };
   const toEnd = () => { if (el.selectionStart === el.selectionEnd) el.setSelectionRange(el.value.length, el.value.length); };
-  on(id, 'focus', () => { fresh(el.value !== ''); el.setSelectionRange(el.value.length, el.value.length); setTimeout(() => { if (old) toEnd(); }, 60); }); // a phone may move the cursor to the finger just after
+  on(id, 'focus', () => { if (el.readOnly) return; fresh(el.value !== ''); el.setSelectionRange(el.value.length, el.value.length); setTimeout(() => { if (old) toEnd(); }, 60); }); // a phone may move the cursor to the finger just after
   on(id, 'pointerdown', () => { again = document.activeElement === el; });
   on(id, 'click', () => { if (again) fresh(false); else toEnd(); });
   on(id, 'input', () => {
@@ -182,12 +190,14 @@ function editable(id) {
   on(id, 'blur', () => fresh(false));
 }
 for (const id of ['amount', 'rate', 'start-amount']) editable(id); // before the listeners below, which read the figure
-on('amount', 'input', e => { tidyAmount(e.target); deal.amount = parseAmount(e.target.value); draw(); });
-on('rate', 'input', e => { e.target.value = e.target.value.replace(/[^\d.]/g, ''); setSpecial(parseAmount(e.target.value)); draw(); });
+const typedAmount = () => { deal.amount = parseAmount($('amount').value); draw(); };
+const typedRate = el => { const [whole, ...rest] = el.value.replace(/[^\d.]/g, '').split('.'); el.value = (whole + (rest.length ? `.${rest.join('')}` : '')).slice(0, 10); setSpecial(parseAmount(el.value)); draw(); };
+on('amount', 'input', e => { tidyAmount(e.target); typedAmount(); });
+on('rate', 'input', e => typedRate(e.target));
 on('rate', 'blur', draw);
 on('less', 'click', () => press(-1));
 on('more', 'click', () => press(1));
-on('reset', 'click', () => { deal.special = null; draw(); });
+on('reset', 'click', () => { deal.special = null; if (pad.id === 'rate') pad.fresh = true; draw(); });
 document.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => {
   wantLive = b.dataset.base === 'live'; try { localStorage.setItem(PICK, b.dataset.base); } catch { /* fine */ }
   setSpecial(deal.special); drawAll();
@@ -206,8 +216,9 @@ function go() {
   const view = ['rates', 'settings'].find(v => location.hash === `#${v}`) ?? 'convert';
   document.body.dataset.view = view;
   document.querySelectorAll('nav a').forEach(a => (a.hash === `#${view}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  scrollTo(0, 0);
+  closePad?.(); scrollTo(0, 0);
 }
+let closePad;
 addEventListener('hashchange', go);
 
 /* Settings: language, colours and text size (kept by theme.js) */
@@ -228,11 +239,19 @@ function setStart(change) {
   Object.assign(start, change); try { localStorage.setItem(START, JSON.stringify(start)); } catch { /* private mode */ }
   Object.assign(deal, opening()); putAmounts(); draw();
 }
-const putAmounts = () => { for (const [id, n] of [['amount', deal.amount], ['start-amount', start.amount]]) if (document.activeElement !== $(id)) $(id).value = n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+const putAmounts = () => { for (const [id, n] of [['amount', deal.amount], ['start-amount', start.amount]]) if (!busy(id)) $(id).value = n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
 on('start-pick', 'change', e => { setStart({ code: e.target.value }); e.target.blur(); });
-on('start-amount', 'input', e => { tidyAmount(e.target); const n = parseAmount(e.target.value); if (n) setStart({ amount: n }); });
-on('start-amount', 'blur', e => { if (parseAmount(e.target.value)) putAmounts(); else setStart({ amount: 100000 }); }); // left empty: the usual start
+const typedStart = () => { const n = parseAmount($('start-amount').value); if (n) setStart({ amount: n }); };
+on('start-amount', 'input', e => { tidyAmount(e.target); typedStart(); });
+const leftStart = () => { if (parseAmount($('start-amount').value)) putAmounts(); else setStart({ amount: 100000 }); }; // left empty: the usual start
+on('start-amount', 'blur', leftStart);
 putAmounts();
+const byPad = then => el => { el.value = tidy(el.value); then(); }, box = $('amount').closest('.box'), line = $('start-amount').closest('.set');
+closePad = setUpPad({
+  amount: { zone: box, see: box, typed: byPad(typedAmount) },
+  rate: { zone: document.querySelector('.rate'), see: $('compare'), typed: typedRate, left: draw },
+  'start-amount': { zone: line, see: line, typed: byPad(typedStart), left: leftStart },
+});
 
 /* ---------- Getting the rates ---------- */
 const giveUp = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // AbortSignal.timeout, for older phones too
@@ -294,13 +313,13 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = '97d506b036'; // filled in by tools/version.mjs when publishing
+const VERSION = '05c13a3d0c'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
 /** Loads the page again and carries the current deal over. */
 function again() { try { sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value })); } catch { /* private mode */ } location.reload(); }
 /** Loads a newly published version, and carries the current deal over. Waits while someone is typing, unless the app was just reopened. */
 async function update(reopened = false) {
-  const typing = () => !reopened && document.activeElement?.matches('input, select');
+  const typing = () => !reopened && (pad.id !== null || document.activeElement?.matches('input, select'));
   if (document.hidden || typing()) return;
   try {
     const { version } = await (await fetch('version.json', { cache: 'no-store', signal: giveUp(8000) })).json();
