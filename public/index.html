@@ -29,7 +29,7 @@
       <div class="box">
         <label for="amount" data-t="gives">Customer gives</label>
         <div class="row">
-          <span class="cur" id="give-cur"><img id="give-flag" alt="" width="28" height="21"><b id="give-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="give-pick" data-a="currency" aria-label="Currency"></select></span>
+          <button type="button" class="cur" id="give-cur" aria-haspopup="listbox" aria-expanded="false"><img id="give-flag" alt="" width="28" height="21"><b id="give-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
           <span class="num" id="amount-num"><input id="amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0"><span class="mark" aria-hidden="true"><span></span><i></i></span></span>
         </div>
       </div>
@@ -37,7 +37,7 @@
       <div class="box result">
         <label for="get" data-t="gets">Customer gets</label>
         <div class="row">
-          <span class="cur" id="get-cur"><img id="get-flag" alt="" width="28" height="21"><b id="get-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="get-pick" data-a="currency" aria-label="Currency"></select></span>
+          <button type="button" class="cur" id="get-cur" aria-haspopup="listbox" aria-expanded="false"><img id="get-flag" alt="" width="28" height="21"><b id="get-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
           <span class="num" id="get-num"><output id="get" for="amount rate" aria-live="polite">–</output><span class="roll" aria-hidden="true"></span></span>
         </div>
       </div>
@@ -74,7 +74,7 @@
       <div class="set"><h2 id="look-h" data-t="look">Appearance</h2><div class="seg" role="group" aria-labelledby="look-h"><button type="button" data-pref="look" value="auto" data-t="auto">Auto</button><button type="button" data-pref="look" value="light" data-t="light">Light</button><button type="button" data-pref="look" value="dark" data-t="dark">Dark</button></div></div>
       <div class="set"><h2 id="text-h" data-t="text">Text size</h2><div class="seg sizes" role="group" aria-labelledby="text-h"><button type="button" data-pref="text" value="normal" data-a="textNormal" aria-label="Normal">A</button><button type="button" data-pref="text" value="large" data-a="textLarge" aria-label="Large">A</button><button type="button" data-pref="text" value="largest" data-a="textLargest" aria-label="Largest">A</button></div></div>
       <div class="set line"><label for="start-amount" data-t="startAmount">Starting amount</label><span class="field"><span>RM</span><span class="num"><input id="start-amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="100,000"><span class="mark" aria-hidden="true"><span></span><i></i></span></span></span></div>
-      <div class="set line"><label for="start-pick" data-t="startCurrency">Starting currency</label><span class="field cur"><img id="start-flag" alt="" width="28" height="21"><b id="start-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="start-pick"></select></span></div>
+      <div class="set line"><label for="start-cur" data-t="startCurrency">Starting currency</label><button type="button" class="field cur" id="start-cur" aria-haspopup="listbox" aria-expanded="false"><img id="start-flag" alt="" width="28" height="21"><b id="start-code"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       <div class="set"><h2 id="step-h"><span data-t="step">Each tap of + or −</span> <small id="step-code"></small></h2><div class="seg" role="group" aria-labelledby="step-h"><button type="button" data-pref="step" value="small"></button><button type="button" data-pref="step" value="normal"></button><button type="button" data-pref="step" value="big"></button></div></div>
       <details>
         <summary><h2 data-t="how">How it works</h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
@@ -96,6 +96,8 @@
   </section>
 </main>
 <noscript><p>RinggitFX needs JavaScript to be turned on.</p></noscript>
+<div id="shade"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h"><i></i><div class="top"><h2 id="sheet-h"></h2><button type="button" id="away" data-a="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div id="choices" role="listbox" aria-labelledby="sheet-h"></div></div>
 <div id="pad" role="group" data-a="pad" aria-label="Number pad">
   <button type="button" value="1">1</button><button type="button" value="2">2</button><button type="button" value="3">3</button><button type="button" value="delete" class="side" data-a="del" aria-label="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM12 9.5l5 5m0-5-5 5"/></svg></button>
   <button type="button" value="4">4</button><button type="button" value="5">5</button><button type="button" value="6">6</button><button type="button" value="clear" class="side" data-a="clear" aria-label="Clear">C</button>

@@ -63,10 +63,9 @@ export function setUpPad(figures) {
     zone.addEventListener('click', e => { if (touch.matches && !e.target.closest('.cur, button')) { e.preventDefault(); open(id); } });
     $(id).addEventListener('focus', () => { if (touch.matches) { $(id).blur(); if (pad.id !== id) open(id); } });
   }
-  addEventListener('pointerup', e => { // a tap anywhere else puts the pad away
-    const at = e.target; if (!pad.id || !at.closest || at.closest('#pad, #swap')) return;
-    if (at.closest('.cur') || !Object.values(figures).some(f => f.zone.contains(at))) close();
-  });
+  const elsewhere = at => pad.id && at.closest && !at.closest('#pad, #swap') && (at.closest('.cur') || !Object.values(figures).some(f => f.zone.contains(at)));
+  addEventListener('pointerup', e => { if (elsewhere(e.target) && !e.target.closest('button, a')) close(); }); // a tap anywhere else puts the pad away
+  addEventListener('click', e => { if (elsewhere(e.target)) close(); }, true); // on a button only once the tap has landed: closing moves the page
   addEventListener('keydown', e => { // a tablet with a keyboard
     if (!pad.id || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = /^[\d.]$/.test(e.key) ? e.key : { Backspace: 'delete', Enter: 'done', Escape: 'done' }[e.key];

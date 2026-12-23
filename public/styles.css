@@ -2,7 +2,7 @@
 :root{
   color-scheme:light dark;
   --bg:#fff;--soft:#f2f5f6;--line:#dde4e6;--edge:#7f9096;--ink:#0c1f25;--mute:#52666d;--panel:#063f52;--brand:#00607f;--good:#0b6b43;--bad:#b0231c;--up-soft:#cdf2df;--down-soft:#fddcd8;
-  --dot:#12935d;--accent:#0a7d76;--tray:#e6ecee;--keycap:#fff;--press:#c3d0d5;--wide:600px;--head:68px;
+  --dot:#12935d;--accent:#0a7d76;--tray:#e6ecee;--sheet:#fff;--keycap:#fff;--press:#c3d0d5;--wide:600px;--head:68px;
   /* Everything is sized from the height of the screen, so a page fits it and sits in the middle */
   --size:1;--text:1;--zoom:calc(var(--size)*var(--text));--vh:calc(1vh / var(--zoom));
   --top:clamp(14px,calc(6*var(--vh) - 22px),32px);--gap:clamp(10px,calc(4.2*var(--vh) - 10px),30px);
@@ -11,13 +11,13 @@
 @supports(height:1dvh){:root{--vh:calc(1dvh / var(--zoom))}}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#0d1719;--soft:#17262a;--line:#26383c;--edge:#6d8288;--ink:#e8f0f2;--mute:#9db1b7;--panel:#0b4356;--brand:#4fbbe0;--good:#6fd3a4;--bad:#ff9f97;--up-soft:#114b35;--down-soft:#5a1f1b;
-  --dot:#4cc38a;--accent:#5fd0c5;--tray:#132024;--keycap:#26383d;--press:#45606a;
+  --dot:#4cc38a;--accent:#5fd0c5;--tray:#132024;--sheet:#15242a;--keycap:#26383d;--press:#45606a;
 }}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{ /* the same dark colours, chosen in Settings */
   color-scheme:dark;
   --bg:#0d1719;--soft:#17262a;--line:#26383c;--edge:#6d8288;--ink:#e8f0f2;--mute:#9db1b7;--panel:#0b4356;--brand:#4fbbe0;--good:#6fd3a4;--bad:#ff9f97;--up-soft:#114b35;--down-soft:#5a1f1b;
-  --dot:#4cc38a;--accent:#5fd0c5;--tray:#132024;--keycap:#26383d;--press:#45606a;
+  --dot:#4cc38a;--accent:#5fd0c5;--tray:#132024;--sheet:#15242a;--keycap:#26383d;--press:#45606a;
 }
 *{box-sizing:border-box;min-width:0}
 html,body,h1,p,dl,dd{margin:0}
@@ -65,16 +65,21 @@ body:not([data-view=convert]) #view-convert,body:not([data-view=rates]) #view-ra
 #view-convert .seg{margin-top:var(--gap)}
 .boxes{position:relative;display:grid;gap:10px}
 .box{border:1px solid var(--line);border-radius:16px;padding:var(--pad) 20px}
-.box:not(.result):focus-within{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.box:not(.result):has(input:focus){border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
 .box label{display:block;font-size:15px;color:var(--mute)}
 .row{display:flex;align-items:center;gap:16px}
-.cur{position:relative;display:flex;align-items:center;gap:8px;min-height:var(--line-h);flex:none;border-radius:6px}
-.cur img,th img{border-radius:3px;box-shadow:0 0 0 1px rgb(0 20 30/.12);object-fit:cover}
+.cur{position:relative;isolation:isolate;display:flex;align-items:center;gap:8px;min-height:var(--line-h);flex:none;border:0;padding:0;background:none;text-align:left}
+.cur img,th img,#choices img{border-radius:3px;box-shadow:0 0 0 1px rgb(0 20 30/.12);object-fit:cover}
 .cur b{font-size:18px;font-weight:600}
 .cur svg{width:18px;height:18px}
-.cur select{position:absolute;top:0;left:0;height:100%;width:100%;opacity:0;cursor:pointer;font-size:16px}
-.cur select option{color:var(--ink);background:var(--bg)}
-.cur:has(select:focus-visible){outline:2px solid currentColor;outline-offset:4px}
+/* No box around it: a soft tint of the text colour comes and goes behind the flag */
+.cur::before{content:"";position:absolute;z-index:-1;inset:0 -10px;border-radius:12px;background:currentColor;opacity:0}
+.field.cur::before{inset:0}
+.cur:active,#choices button:active{opacity:1}
+.cur:active::before,.cur[aria-expanded=true]::before{opacity:.09}
+.cur:focus-visible,#choices button:focus-visible{outline:0}
+:root[data-keys] .cur:focus::before{opacity:.18}
+.cur[aria-expanded=true] svg{transform:rotate(180deg)}
 /* A figure: the input or result, with the cursor or the rolling digits laid exactly over it */
 .num{flex:1;display:grid;text-align:right;line-height:var(--line-h);font-weight:600;letter-spacing:-.01em;white-space:nowrap}
 .num>*{grid-area:1/1}
@@ -98,6 +103,47 @@ body:not([data-view=convert]) #view-convert,body:not([data-view=rates]) #view-ra
 .roll .digit span{display:block}
 .roll .off{max-width:0;opacity:0}
 @media(prefers-reduced-motion:no-preference){.roll>span{transition:max-width .3s cubic-bezier(.22,1,.36,1),opacity .3s}.roll .digit span{transition:transform .55s cubic-bezier(.22,1,.36,1);will-change:transform}}
+
+/* The currency list. Phones: a sheet from the bottom with every currency in view, pulled down or tapped away */
+:root{--row:clamp(44px,calc((84*var(--vh) - 92px - env(safe-area-inset-bottom))/12),54px)}
+#shade{position:fixed;z-index:4;inset:0;background:rgb(3 18 24/.5);opacity:0;visibility:hidden;pointer-events:none;touch-action:none}
+#sheet{pointer-events:none;position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-height:calc(94*var(--vh));padding:0 10px calc(10px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;background:var(--sheet);box-shadow:0 -8px 40px rgb(0 20 30/.2);visibility:hidden;transform:translateY(105%);touch-action:none;-webkit-user-select:none;user-select:none}
+:root[data-sheet] #shade{opacity:1;visibility:visible;pointer-events:auto}
+:root[data-sheet] #sheet{visibility:visible;pointer-events:auto;transform:none}
+#sheet>i{flex:none;width:38px;height:5px;margin:10px auto 0;border-radius:3px;background:var(--line)}
+#sheet .top{flex:none;display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px 14px}
+#sheet h2{font-size:18px}
+#away{display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:var(--mute)}
+#choices{overflow-y:auto;overscroll-behavior:contain;touch-action:none;scrollbar-width:none}
+#choices::-webkit-scrollbar{display:none}
+#choices.scrolls{touch-action:pan-y}
+#choices button{position:relative;display:flex;align-items:center;gap:12px;width:100%;height:var(--row);padding:0 14px;border:0;border-radius:14px;background:none;text-align:left;touch-action:inherit}
+#choices b{flex:none;width:42px;font-size:17px;font-weight:600}
+#choices span{flex:1;min-width:0;font-size:15px;line-height:1.2;color:var(--mute)}
+#choices svg{position:absolute;right:12px;top:calc(50% - 11px);width:22px;height:22px;stroke-width:2.2;color:var(--accent);opacity:0;transform:scale(.6)}
+#choices [aria-selected=true]{padding-right:38px;background:var(--soft)}
+#choices [aria-selected=true] svg{opacity:1;transform:none}
+#choices button:active,:root[data-keys] #choices button:focus{background:var(--line)}
+@media(hover:hover){.cur:hover::before{opacity:.06}#choices button:hover{background:var(--soft)}}
+@media(orientation:landscape) and (max-height:500px){ /* phones held sideways: two columns */
+  #sheet{max-width:640px;margin:0 auto}#sheet>i{margin-top:6px}#sheet .top{padding-block:0}
+  #choices{display:grid;grid-template-rows:repeat(var(--half),44px);grid-auto-flow:column;grid-auto-columns:1fr;column-gap:8px}#choices button{height:44px}
+}
+@media(max-width:340px),(orientation:landscape) and (max-height:500px) and (max-width:660px){#sheet .top{padding-left:8px}#choices button{gap:8px;padding:0 8px}#choices b{width:38px;font-size:15px}#choices span{font-size:14px}#choices svg{right:6px}#choices [aria-selected=true]{padding-right:30px}}
+@media(min-width:561px) and (min-height:501px){ /* larger screens: a card in two columns, so the currency it belongs to stays in view above it */
+  #shade{background:none}
+  :root[data-sheet=give] #swap{opacity:0} /* it would stick out from behind the card */
+  #sheet{right:auto;bottom:auto;max-height:calc(100*var(--vh) - 90px);padding:8px;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 44px rgb(0 20 30/.2);opacity:0;transform:translateY(-8px) scale(.97);transform-origin:40px 0}
+  :root[data-sheet] #sheet{opacity:1}
+  #sheet>i,#sheet .top{display:none}
+  #choices{display:grid;grid-template-rows:repeat(var(--half),var(--row));grid-auto-flow:column;grid-auto-columns:1fr;column-gap:4px}
+  #choices button{gap:12px;border-radius:11px;padding:0 12px}#choices b{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #swap{transition:opacity .2s}.cur::before{transition:opacity .2s}.cur svg,#choices svg{transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .2s}#choices button{transition:background-color .15s}
+  #shade{transition:opacity .3s,visibility 0s .3s}:root[data-sheet] #shade{transition-delay:0s}
+  #sheet{transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .18s,visibility 0s .38s}:root[data-sheet] #sheet{transition-delay:0s}
+}
 
 /* The number pad on phones and tablets */
 :root{--key:clamp(40px,min(8.4*var(--vh),max(44px,6.6*var(--vh))),58px);--keys:calc(4*var(--key) + 46px + env(safe-area-inset-bottom))}
@@ -185,7 +231,7 @@ h2,h3{margin:0;font-size:16px;line-height:1.5;font-weight:600}
 .set .seg,.field{flex:none;width:300px}.set .seg button{padding:0 8px}
 .set label,.set h2{font-weight:600}.set h2 small{font-size:14px;font-weight:400;color:var(--mute);margin-left:4px}
 .field{position:relative;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;border-radius:10px;background:var(--soft)}
-.field:focus-within{outline:2px solid var(--brand);outline-offset:0}
+.field:not(.cur):focus-within{outline:2px solid var(--brand);outline-offset:0}
 .field>span:first-child{color:var(--mute)}
 .field .num{font-size:16px;line-height:52px}
 .field.cur b{flex:1;font-size:16px}

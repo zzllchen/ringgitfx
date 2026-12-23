@@ -2,6 +2,7 @@ import { round, decimalsOf, isRate, parseAmount, newest, fromBnm, pairOf, crossB
 import { WORDS, LOCALE } from './lang.js';
 import { roll } from './roll.js';
 import { pad, busy, drawPad, setUpPad } from './pad.js';
+import { setUpPicker } from './picker.js';
 
 const $ = id => document.getElementById(id);
 const CURRENCIES = {
@@ -72,11 +73,19 @@ function stamp(rates) {
   return s ? `${offline ? `${t('offline')} · ` : ''}${day({ year: 'numeric' })}${t('comma')}${t(s.key)}` : offline ? t('noConnection') : '';
 }
 
+/** Puts a currency on its button. A new one slides into place: up on one side and down on the other, so a swap looks like a trade. */
+function showCurrency(side, code, from) {
+  const button = $(`${side}-cur`), was = $(`${side}-code`).textContent;
+  button.setAttribute('aria-label', `${button.closest('.box, .set').querySelector('label').textContent}: ${code}, ${nameOf(code)}`);
+  if (was === code) return;
+  $(`${side}-flag`).src = flag(code); $(`${side}-code`).textContent = code;
+  if (was && !calm.matches) for (const part of ['flag', 'code']) $(`${side}-${part}`).animate([{ opacity: 0, transform: `translateY(${from}px)` }, {}], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+}
+
 function draw() {
   const { give, get: gets, amount, special } = deal, { one, other, divide, ringgit, unit } = quote(), live = isLive();
   const base = baseRate(), rate = special ?? base, key = [live, give, gets, amount, special].join(), rateText = n => fmtRate(n, live || !ringgit);
-  fillPicks();
-  for (const [box, c] of [['give', give], ['get', gets]]) { $(`${box}-flag`).src = flag(c); $(`${box}-code`).textContent = $(`${box}-pick`).value = c; }
+  showCurrency('give', give, 8); showCurrency('get', gets, -8);
   const work = r => convert({ amount: amount ?? 0, gets, unit, rate: r, divide });
   const now = work(rate), plain = work(base), money = n => `${fmt(n, decimalsOf(gets))} ${gets}`;
   show($('get'), key, now, now == null ? '–' : fmt(now, decimalsOf(gets)));
@@ -101,7 +110,7 @@ function draw() {
     $('gain-name').textContent = t(wrong ? 'check' : extra < 0 ? 'less' : extra > 0 ? 'more' : 'difference');
     show($('gain-get'), key, extra, `${extra > 0 ? '+' : extra < 0 ? '−' : ''}${money(Math.abs(extra))}`);
   }
-  $('start-flag').src = flag(start.code); $('start-code').textContent = $('start-pick').value = start.code; $('step-code').textContent = ringgit ? one : `${one}/${other}`;
+  showCurrency('start', start.code, 8); $('step-code').textContent = ringgit ? one : `${one}/${other}`;
   const places = Math.max(liveDecimals(base ?? 1), Math.round(-Math.log10(stepOf(base ?? 1, 'small'))));
   document.querySelectorAll('[data-pref=step]').forEach(b => { b.textContent = fmt(stepOf(base ?? 1, b.value), places); });
   document.querySelectorAll('.stamp').forEach(e => { e.textContent = stamp(e.closest('#view-rates')); e.classList.toggle('off', offline && !live); });
@@ -117,14 +126,8 @@ function setAdded(list) {
   added = list; try { localStorage.setItem(ADDED, JSON.stringify(added)); } catch { /* private mode */ }
   drawAll();
 }
-let picks = '';
-/** Fills the lists on Convert and Settings, in the same order as the Rates tab. Only when they change, so an open list is left alone. */
-function fillPicks() {
-  const codes = [...new Set([...LISTED, ...added, deal.give, deal.get, start.code])], now = [lang(), ...codes].join();
-  if (picks === now) return;
-  picks = now;
-  for (const id of ['give-pick', 'get-pick', 'start-pick']) $(id).innerHTML = codes.filter(c => id !== 'start-pick' || c !== 'MYR').map(c => `<option value="${c}">${c} – ${nameOf(c)}</option>`).join('');
-}
+/** What the currency lists offer: the same as the Rates tab, in the same order, and always the one in use. */
+const offered = () => [...new Set([...LISTED, ...added, deal.give, deal.get, start.code])];
 function drawRates() {
   const live = isLive(), codes = [...LISTED, ...added], layout = [live, isSmall(), lang(), ...codes].join();
   if ($('rows').dataset.layout !== layout) { // build the rows once, then only change the figures
@@ -206,19 +209,18 @@ $('others').innerHTML = OTHERS.map(c => `<button type="button" data-code="${c}">
 on('others', 'click', e => { const c = e.target.closest('button')?.dataset.code; if (c) setAdded(added.includes(c) ? added.filter(x => x !== c) : [...added, c]); });
 on('add', 'click', () => { const open = $('others').hidden; $('others').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('others').scrollIntoView({ block: 'nearest' }); });
 on('swap', 'click', () => { [deal.give, deal.get] = [deal.get, deal.give]; deal.special = null; draw(); });
-for (const [side, across] of [['give', 'get'], ['get', 'give']]) {
-  on(`${side}-pick`, 'change', e => {
-    if (e.target.value === deal[across]) deal[across] = deal[side]; // picking the other side's currency turns the deal around
-    deal[side] = e.target.value; deal.special = null; e.target.blur(); draw();
-  });
-}
+const pickFor = (side, across) => code => {
+  if (code === deal[side]) return;
+  if (code === deal[across]) deal[across] = deal[side]; // picking the other side's currency turns the deal around
+  deal[side] = code; deal.special = null; draw();
+};
 function go() {
   const view = ['rates', 'settings'].find(v => location.hash === `#${v}`) ?? 'convert';
   document.body.dataset.view = view;
   document.querySelectorAll('nav a').forEach(a => (a.hash === `#${view}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  closePad?.(); scrollTo(0, 0);
+  closePad?.(); closePicker?.(); scrollTo(0, 0);
 }
-let closePad;
+let closePad, closePicker;
 addEventListener('hashchange', go);
 
 /* Settings: language, colours and text size (kept by theme.js) */
@@ -240,12 +242,16 @@ function setStart(change) {
   Object.assign(deal, opening()); putAmounts(); draw();
 }
 const putAmounts = () => { for (const [id, n] of [['amount', deal.amount], ['start-amount', start.amount]]) if (!busy(id)) $(id).value = n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
-on('start-pick', 'change', e => { setStart({ code: e.target.value }); e.target.blur(); });
 const typedStart = () => { const n = parseAmount($('start-amount').value); if (n) setStart({ amount: n }); };
 on('start-amount', 'input', e => { tidyAmount(e.target); typedStart(); });
 const leftStart = () => { if (parseAmount($('start-amount').value)) putAmounts(); else setStart({ amount: 100000 }); }; // left empty: the usual start
 on('start-amount', 'blur', leftStart);
 putAmounts();
+closePicker = setUpPicker({
+  give: { now: () => deal.give, codes: offered, pick: pickFor('give', 'get') },
+  get: { now: () => deal.get, codes: offered, pick: pickFor('get', 'give') },
+  start: { now: () => start.code, codes: () => offered().filter(c => c !== 'MYR'), pick: code => setStart({ code }) },
+}, flag, nameOf);
 const byPad = then => el => { el.value = tidy(el.value); then(); }, box = $('amount').closest('.box'), line = $('start-amount').closest('.set');
 closePad = setUpPad({
   amount: { zone: box, see: box, typed: byPad(typedAmount) },
@@ -313,13 +319,13 @@ async function getLive() {
 }
 
 /* ---------- Updating itself ---------- */
-const VERSION = '05c13a3d0c'; // filled in by tools/version.mjs when publishing
+const VERSION = '1226f1c537'; // filled in by tools/version.mjs when publishing
 const DEAL = 'ringgitfx-deal', UPDATED = 'ringgitfx-updated';
 /** Loads the page again and carries the current deal over. */
 function again() { try { sessionStorage.setItem(DEAL, JSON.stringify({ ...deal, typed: $('amount').value })); } catch { /* private mode */ } location.reload(); }
 /** Loads a newly published version, and carries the current deal over. Waits while someone is typing, unless the app was just reopened. */
 async function update(reopened = false) {
-  const typing = () => !reopened && (pad.id !== null || document.activeElement?.matches('input, select'));
+  const typing = () => !reopened && (pad.id !== null || document.documentElement.dataset.sheet || document.activeElement?.matches('input, select'));
   if (document.hidden || typing()) return;
   try {
     const { version } = await (await fetch('version.json', { cache: 'no-store', signal: giveUp(8000) })).json();
